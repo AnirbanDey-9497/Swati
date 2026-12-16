@@ -1,0 +1,43 @@
+
+7. Printing statistics.
+
+=== pe_mac ===
+
+   Number of wires:               1484
+   Number of wire bits:           1913
+   Number of public wires:          25
+   Number of public wire bits:     454
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:               1459
+     AND2_X1                        47
+     AND3_X1                        18
+     AND4_X1                        15
+     AOI211_X1                      46
+     AOI21_X1                      126
+     AOI221_X1                       4
+     AOI222_X1                       1
+     AOI22_X1                       16
+     DFF_X1                         48
+     INV_X1                        124
+     MUX2_X1                       176
+     NAND2_X1                      157
+     NAND3_X1                       45
+     NAND4_X1                        7
+     NOR2_X1                       179
+     NOR3_X1                        42
+     NOR4_X1                         9
+     OAI211_X1                      28
+     OAI21_X1                      114
+     OAI221_X1                       7
+     OAI22_X1                        4
+     OAI33_X1                        1
+     OR2_X1                         46
+     OR3_X1                          6
+     OR4_X1                          3
+     XNOR2_X1                      134
+     XOR2_X1                        56
+
+   Chip area for module '\pe_mac': 1857.478000
+

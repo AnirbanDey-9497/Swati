@@ -1,0 +1,38 @@
+[
+ {
+  "M": 1,
+  "N": 512,
+  "K": 256,
+  "tiles": 4,
+  "scalesim_cycles": 3063,
+  "formula_cycles": 3063,
+  "every_tile_matches": true
+ },
+ {
+  "M": 16,
+  "N": 512,
+  "K": 256,
+  "tiles": 4,
+  "scalesim_cycles": 3183,
+  "formula_cycles": 3183,
+  "every_tile_matches": true
+ },
+ {
+  "M": 4,
+  "N": 512,
+  "K": 384,
+  "tiles": 4,
+  "scalesim_cycles": 4631,
+  "formula_cycles": 4631,
+  "every_tile_matches": true
+ },
+ {
+  "M": 2,
+  "N": 4096,
+  "K": 512,
+  "tiles": 32,
+  "scalesim_cycles": 49151,
+  "formula_cycles": 49151,
+  "every_tile_matches": true
+ }
+]

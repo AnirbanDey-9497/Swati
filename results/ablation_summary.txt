@@ -1,0 +1,32 @@
+Ablation (exposed us; speedup relative to step A)
+ 105.8 GB/s   8 KB  A  post-GEMM push + flags        2.124   1.00x
+ 105.8 GB/s   8 KB  B  + overlap with GEMM           1.531   1.39x
+ 105.8 GB/s   8 KB  C  + no flag poll                0.763   2.78x
+ 105.8 GB/s   8 KB  D  + no memory round trip        0.456   4.66x
+ 105.8 GB/s   8 KB  E  + no flag bytes (Swati)       0.439   4.84x
+ 105.8 GB/s  32 KB  A  post-GEMM push + flags        3.315   1.00x
+ 105.8 GB/s  32 KB  B  + overlap with GEMM           1.735   1.91x
+ 105.8 GB/s  32 KB  C  + no flag poll                0.967   3.43x
+ 105.8 GB/s  32 KB  D  + no memory round trip        0.660   5.02x
+ 105.8 GB/s  32 KB  E  + no flag bytes (Swati)       0.643   5.15x
+  20.1 GB/s   8 KB  A  post-GEMM push + flags        3.545   1.00x
+  20.1 GB/s   8 KB  B  + overlap with GEMM           1.892   1.87x
+  20.1 GB/s   8 KB  C  + no flag poll                1.124   3.15x
+  20.1 GB/s   8 KB  D  + no memory round trip        0.817   4.34x
+  20.1 GB/s   8 KB  E  + no flag bytes (Swati)       0.728   4.87x
+  20.1 GB/s  32 KB  A  post-GEMM push + flags        5.112   1.00x
+  20.1 GB/s  32 KB  B  + overlap with GEMM           3.759   1.36x
+  20.1 GB/s  32 KB  C  + no flag poll                2.331   2.19x
+  20.1 GB/s  32 KB  D  + no memory round trip        1.609   3.18x
+  20.1 GB/s  32 KB  E  + no flag bytes (Swati)       1.558   3.28x
+
+Break-even flag-observe time (ns): Swati leads fused push + flags by at least 1.10x / 1.25x / 1.5x
+when observing a flag takes longer than this (0 = always)
+ 105.8 GB/s  memory staging  307 ns    8 KB:       0 /      0 /      0
+ 105.8 GB/s  memory staging  307 ns   32 KB:       0 /      0 /      0
+ 105.8 GB/s  memory staging    0 ns    8 KB:      27 /     93 /    203
+ 105.8 GB/s  memory staging    0 ns   32 KB:      47 /    144 /    305
+  20.1 GB/s  memory staging  307 ns    8 KB:       0 /      0 /      0
+  20.1 GB/s  memory staging  307 ns   32 KB:       0 /      0 /      3
+  20.1 GB/s  memory staging    0 ns    8 KB:       0 /     93 /    275
+  20.1 GB/s  memory staging    0 ns   32 KB:      52 /    165 /    310

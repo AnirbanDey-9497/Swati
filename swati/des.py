@@ -1,4 +1,4 @@
- """A small discrete-event core and a link model.
+"""A small discrete-event core and a link model.
 
 Every node has one egress port and one ingress port. A message:
   1. waits for the sender's egress port and takes bytes/BW_src to serialize,

@@ -1,0 +1,11 @@
+case,batch,payload_KB,best_baseline,best_us,swati_us,swati_mode,speedup
+gpu-calibrated,1,8,fused-tile-flag,2.246,1.129,dimension-wise,1.99
+gpu-calibrated,2,16,fused-tile-flag,2.292,1.145,dimension-wise,2.0
+gpu-calibrated,4,32,fused-tile-flag,2.385,1.178,dimension-wise,2.03
+gpu-calibrated,8,64,fused-tile-flag,2.57,1.242,dimension-wise,2.07
+gpu-calibrated,16,128,fused-tile-flag,3.013,1.371,dimension-wise,2.2
+cheap-semaphore,1,8,fused-tile-flag,1.291,1.129,dimension-wise,1.14
+cheap-semaphore,2,16,fused-tile-flag,1.337,1.145,dimension-wise,1.17
+cheap-semaphore,4,32,fused-tile-flag,1.43,1.178,dimension-wise,1.21
+cheap-semaphore,8,64,fused-tile-flag,1.606,1.242,dimension-wise,1.29
+cheap-semaphore,16,128,fused-tile-flag,1.735,1.371,dimension-wise,1.27

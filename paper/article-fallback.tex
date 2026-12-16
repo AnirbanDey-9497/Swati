@@ -1,0 +1,12 @@
+% Layout used only when IEEEtran.cls is not installed (see main.tex).
+\renewcommand{\thesection}{\Roman{section}}
+\renewcommand{\thesubsection}{\Alph{subsection}}
+\makeatletter\renewcommand{\p@subsection}{\thesection-}\makeatother
+\titleformat{\section}{\centering\normalsize\scshape}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\itshape}{\thesubsection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{8pt}{4pt}
+\titlespacing*{\subsection}{0pt}{6pt}{3pt}
+\newenvironment{IEEEkeywords}{\noindent\textit{Index Terms}---}{\par}
+\newcommand{\IEEEauthorblockN}[1]{#1\\}
+\newcommand{\IEEEauthorblockA}[1]{#1}
+\date{}

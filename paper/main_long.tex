@@ -1,0 +1,408 @@
+% Swati paper. Build: python3 paper/build_assets.py && cd paper && latexmk -pdf main.tex
+% Uses IEEEtran when available (Overleaf, most TeX installs); otherwise an
+% equivalent two-column article layout, so the same source builds anywhere.
+\IfFileExists{IEEEtran.cls}{%
+  \documentclass[conference,letterpaper]{IEEEtran}%
+}{%
+  \documentclass[10pt,twocolumn,letterpaper]{article}%
+  \usepackage[top=0.75in,bottom=1in,left=0.625in,right=0.625in,columnsep=0.25in]{geometry}%
+  \usepackage{titlesec}%
+}
+\makeatletter
+\@ifclassloaded{IEEEtran}{}{\input{article-fallback}}
+\makeatother
+\usepackage{mathptmx}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf,skip=3pt}
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=*}
+\usepackage{siunitx}
+\sisetup{detect-all}
+\input{numbers}
+\newcommand{\us}{\,\textmu{}s}
+\newcommand{\ns}{\,ns}
+\newcommand{\x}{$\times$}
+\newcommand{\sw}{\textsc{Swati}}
+
+\begin{document}
+\title{\sw: Barrier-Free Tensor-Parallel All-Reduce for LLM Decode from Systolic Output Order}
+\author{\IEEEauthorblockN{Anirban Dey}
+\IEEEauthorblockA{Department of Electrical and Computer Engineering, University of Maryland, College Park\\ adey9497@umd.edu}}
+\maketitle
+
+\begin{abstract}
+In tensor-parallel LLM decoding, every layer ends in two All-Reduces of only a few kilobytes, so their latency is set by coordination rather than by data movement. The strongest prior designs overlap the All-Reduce with the producing matrix multiply by pushing each output tile as soon as it is final, but the receiver still learns that a tile is ready from a per-tile flag that it must poll, and then reads the tile back from memory. On real H100 GPUs we measured \hFlag\us\ for one GPU to observe a flag written by another. \sw\ removes this step on systolic-array accelerators. A systolic array emits output tiles in a fixed order, and point-to-point links deliver in order, so the arrival position of a message on a link identifies the tile it carries. Each tile is reduced on arrival into a small accumulator bank, with no flags, no polling, no memory round trip and no global clock. \sw\ offers direct, two-hop and torus dimension-wise modes, chosen by a closed-form or profiled rule. We evaluate it with a discrete-event simulator whose tile timing matches SCALE-Sim exactly and whose platform constants are fitted to published H200 measurements and 21 real H100 measurements (\calRmsNew\% RMS over 29 targets), and with synthesized RTL. The central result is a break-even: with tiles landing in on-chip memory, \sw\ is at least 1.5\x{} faster than a fused tile push with flags whenever observing a remote flag costs more than about \beOneFiveMin--\beOneFiveMax\ns. With synchronization costs calibrated on GPUs it is \eThreeCalMin--\eThreeCalMax\x{} faster on a full mesh and \torusCalMin--\torusCalMax\x{} on a torus, and Llama-3.1-8B tokens are \sixEightMin--\sixEightMax\% faster (upper bounds). The hardware adds at most \hwHybPct\% to the area of four 128\x{}128 arrays. If observing a flag were free, the memory round trip alone would still leave \sw\ \cornerLowPollMin--\cornerCalPollMax\x{} faster; if memory staging were free too, the gain would shrink to \cornerCalAllMin--\cornerLowAllMax\x{}.
+\end{abstract}
+
+\begin{IEEEkeywords}
+tensor parallelism, All-Reduce, LLM inference, systolic arrays, collective communication, synchronization
+\end{IEEEkeywords}
+
+% =====================================================================
+\section{Introduction}
+% =====================================================================
+Serving a large language model (LLM) one token at a time is dominated by latency, not throughput: interactive chat, reasoning models that generate thousands of hidden tokens, and agents that chain many calls all wait on each token in turn. To cut per-token latency, a model is split across several chips with tensor parallelism (TP)~\cite{megatron}. Each transformer layer then ends its attention block and its MLP block with an All-Reduce that sums the partial outputs of all chips, so Llama-3.1-8B~\cite{llama3} performs 64 All-Reduces per token. During decode these payloads are tiny: batch\,$\times$\,hidden\,$\times$\,2\,bytes, i.e.\ 8\,KB per sequence for Llama-3.1-8B.
+
+At these sizes moving the data is cheap and agreeing that it is ready is expensive. SiFAR measured that barriers account for 32--62\% of small-payload All-Reduce latency on 8\x{}H200~\cite{sifar}. On a 4\x{}H100 node of the Zaratan cluster~\cite{zaratan} we measured \hFlagMin--\hFlagMax\us\ for one GPU to observe a flag written by another over NVLink, about \hFlagRatio\x{} what our fitted model assumes (Section~\ref{sec:h100}). Even at datacenter scale, exchanging control messages takes about half of the time of an 8\,MB AllToAll in Meta's NCCLX~\cite{ncclx}.
+
+The strongest prior designs overlap the All-Reduce with the matrix multiply (GEMM) that produces its input: as each output tile is final, it is pushed to the peers (FLUX~\cite{flux}, TileLink~\cite{tilelink}, XLA's decomposition~\cite{wang2023}, fused computation-collectives~\cite{punniyamurthy}, T3~\cite{t3}). Overlap hides the data movement, but not the coordination. Each of them still establishes \emph{per-tile readiness} with explicit signalling. Typically the producer writes the tile and then a flag or semaphore, and the consumer polls the flag, reads the tile from memory and adds it; T3 instead counts stores in hardware before triggering the next step. Designs that remove runtime signals altogether, such as Groq's tensor streaming multiprocessor~\cite{groq}, do so with global time determinism: a compile-time schedule of every link and clock-aligned chips.
+
+\sw\ takes a third route, based on one observation. On a systolic array, the order in which a GEMM's output tiles become final is fixed by the dataflow and known at compile time, and identical on every chip running the same layer. Point-to-point links deliver messages in order. Therefore the $m$-th message a chip receives from a given peer \emph{is} that peer's $m$-th tile. Readiness is implied by arrival, so the receiver can add the tile into an accumulator slot the moment it lands. This is \emph{order determinism without time determinism}: chips may be skewed, links may jitter and arbitrate dynamically, and no global clock is needed.
+
+\smallskip\noindent\textbf{Contributions.}
+\begin{itemize}
+\item The \sw\ mechanism: tile identity from systolic output order and in-order links, reduction on arrival, and a proof that two accumulator banks suffice for back-to-back rounds (one bank in two-hop mode) (Section~\ref{sec:design}).
+\item Three dataflows (direct, two-hop and torus-native dimension-wise) and a closed-form rule that picks between the first two before each All-Reduce.
+\item An evaluation against seven baselines, including a fused tile push with flags built from the \emph{same} simulator code as \sw, so the only difference is how readiness is established (Sections~\ref{sec:method}--\ref{sec:eval}).
+\item Real-hardware grounding: H100 measurements exposed a 7\x{} bandwidth error in our first calibration, which we corrected by fitting jointly to published H200 and measured H100 data (Section~\ref{sec:h100}).
+\item Synthesized and simulated RTL for the adder lanes and controller, and a break-even analysis that states exactly when \sw\ matters (Sections~\ref{sec:ablation} and~\ref{sec:hw}).
+\end{itemize}
+
+\smallskip\noindent\textbf{Scope.} \sw's latency gain is exactly the cost of establishing readiness. That cost is measured on GPUs; it has not been published for TPU-class accelerators, whose hardware semaphores may be much cheaper. We therefore present the break-even flag cost (Section~\ref{sec:ablation}) as the central result, and report GPU-calibrated speedups as one point on it.
+
+% =====================================================================
+\section{Background and Motivation}\label{sec:background}
+% =====================================================================
+\subsection{The decode All-Reduce}
+In Megatron-style TP~\cite{megatron}, the attention output projection (o\_proj) and the MLP down projection (down\_proj) are row-parallel: each of $N$ chips holds $1/N$ of the weight rows and produces a partial $[\text{batch}\times\text{hidden}]$ output that must be summed across chips before the next layer can start. In decode the activations have one row per sequence, so these GEMMs are matrix-vector products whose duration is set by streaming the weights from HBM. On our chip model (Section~\ref{sec:method}) the down\_proj of Llama-3.1-8B at TP=8 takes \gemmDown\us\ and the o\_proj \gemmO\us. The All-Reduce that follows moves 8\,KB per sequence. It sits on the critical path of every layer.
+
+\subsection{Where the latency goes}
+GPU All-Reduce kernels for small payloads (one-shot and two-shot in vLLM~\cite{vllm} and TensorRT-LLM, recursive doubling~\cite{thakur,nvrar}, and NCCL's LL128 protocol~\cite{nccl}) follow a common pattern. Each GPU stages its partial result in memory, a barrier makes all partials visible, each GPU reads its peers' data, reduces, and a second barrier (or a second buffer) protects the buffers from the next round. With small payloads the barriers and memory accesses dominate: in our calibrated model, synchronization alone is \eOneSyncShareMin--\eOneSyncShareMax\% of the one-shot and two-shot latency at 8\,KB (Fig.~\ref{fig:exp1}).
+
+Fused designs~\cite{flux,tilelink,wang2023,punniyamurthy} remove the barrier at the kernel boundary by pushing each tile from the GEMM epilogue, but each tile now carries its own readiness protocol (Fig.~\ref{fig:mech}a): the producer writes the tile into the consumer's memory, then (after a memory fence) a flag; the consumer polls the flag, reads the tile from memory and adds it. On the H100 we measured the one-way cost of the flag alone at \hFlag\us, and \hTileFlag\us\ for a 256\,B tile followed by its flag.
+
+\subsection{Systolic output order}
+A weight-stationary $R\times C$ systolic array computes a GEMM with $M$ activation rows, $K$ reduction rows and $N_o$ output columns one $C$-wide output tile at a time. Each tile needs $F=\lceil K/R\rceil$ passes. SCALE-Sim's~\cite{scalesim} weight-stationary model reloads the weights and drains the array for every pass, and its cycle-level traces show that tile $k$ is final at cycle
+\begin{equation}
+t_k = (k+1)\cdot F\cdot (2R + C + M - 2) - 1 .
+\label{eq:tile}
+\end{equation}
+We checked Eq.~\eqref{eq:tile} against SCALE-Sim traces on \tileShapes{} shapes, including a real Llama layer, and it matches every tile exactly. Real arrays double-buffer weights, which shortens the spacing between tiles but not their order; \sw\ uses only the order. With $A$ arrays per chip, tile $k$ runs on array $k \bmod A$, so tiles finish in waves of $A$ in increasing index order. The order is a property of the dataflow and the compiler's tiling, so every chip running the same layer produces the same sequence. This is the property \sw\ exploits. GPUs do not have it: their thread blocks finish in a data-dependent order, which is why GPU designs need a flag per tile.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize, >={Stealth[length=4pt]},
+  box/.style={draw, rounded corners=1.5pt, minimum height=4.6mm, inner sep=2pt, align=center},
+  arr/.style={draw, fill=violet!12, minimum width=9mm, minimum height=9mm, align=center},
+  lab/.style={font=\scriptsize\bfseries, anchor=west}]
+% (a) fused push + flags
+\node[lab] at (-0.2,2.55) {(a) Fused tile push + flags (FLUX/TileLink style)};
+\node[arr] (a1) at (0.4,1.55) {array\\chip $i$};
+\node[box, fill=blue!8] (m1) at (2.75,2.0) {write tile $k$ to\\peer memory};
+\node[box, fill=red!10] (f1) at (2.75,1.05) {fence, then\\write flag $k$};
+\node[box, fill=red!10] (p1) at (5.15,2.0) {poll flag $k$\\(H100: \hFlag\us\ one-way)};
+\node[box, fill=orange!15] (r1) at (5.15,1.05) {read tile $k$\\from memory};
+\node[box, fill=green!12] (d1) at (7.25,1.55) {add into\\result};
+\draw[->] (a1) -- (m1); \draw[->] (m1) -- (f1); \draw[->,dashed] (f1) -- node[above,sloped,font=\tiny]{link} (p1);
+\draw[->] (p1) -- (r1); \draw[->] (r1) -- (d1);
+% (b) Swati
+\node[lab] at (-0.2,0.25) {(b) \sw: tile identity from arrival order};
+\node[arr] (a2) at (0.4,-0.75) {array\\chip $i$};
+\node[box, fill=blue!8] (s2) at (2.75,-0.75) {push tile $k$\\as it leaves array};
+\node[box, fill=violet!10] (c2) at (5.3,-0.75) {$m$-th arrival from $i$\\$\Rightarrow$ tile $m \bmod T$};
+\node[box, fill=green!12] (d2) at (7.25,-0.75) {add into\\bank slot};
+\draw[->] (a2) -- (s2); \draw[->,dashed] (s2) -- node[below=1pt,font=\tiny]{in-order} (c2); \draw[->] (c2) -- (d2);
+\end{tikzpicture}
+\caption{How a receiver learns that tile $k$ is ready. (a)~Prior fused designs send a flag after each tile; the receiver polls it and reads the tile back from memory. (b)~In \sw, the systolic array's fixed tile order and in-order links let the receiver infer the tile from its arrival position and add it on arrival.}
+\label{fig:mech}
+\end{figure}
+
+% =====================================================================
+\section{\sw\ Design}\label{sec:design}
+% =====================================================================
+\subsection{Assumptions}
+\sw\ relies on four properties, and on nothing else:
+\begin{enumerate}[label=\textbf{A\arabic*}]
+\item \emph{Deterministic tile order.} For a given layer, every chip emits its output tiles in the same, statically known order (Eq.~\eqref{eq:tile}). Tiles in one wave finish together, and the sender emits them in index order (holding at most $A-1$ tiles).
+\item \emph{In-order links.} Each (sender, receiver) path delivers messages in the order they were sent, which requires deterministic, single-path routing. Point-to-point links and dimension-order routing on a torus provide this. Meta's MTIA~300 fabric guarantees in-order delivery even with packet spraying~\cite{mtia300}.
+\item \emph{Push model.} A sender writes directly into the receiver's accumulator; nobody reads remote memory. This is the native remote-memory model of TPUs, which reach peer memory only through asynchronous DMA writes~\cite{tpuv4}.
+\item \emph{Reliable delivery.} Lost packets are retransmitted below \sw\ without reordering (link-level retry).
+\end{enumerate}
+\sw\ does \emph{not} assume a global clock, lockstep execution or bounded skew between chips.
+
+\subsection{Mechanism and direct mode}
+Let $T$ be the number of output tiles per All-Reduce (32 for Llama-3.1-8B). In direct mode each chip pushes every tile to all $N-1$ peers as it leaves its array, and adds its own copy locally. The receiver keeps one counter $c_j$ per sender $j$. The $m$-th message from $j$ belongs to round $\lfloor m/T\rfloor$ and carries tile $m \bmod T$; it is added into slot $m \bmod T$ of bank $\lfloor m/T\rfloor \bmod 2$. A per-slot counter counts contributions, including the local one; when it reaches $N$, the tile is final, is written to the activation buffer of the next layer, and the slot is freed. Each chip sends $(N-1)$ copies of the payload, and the result needs a single link hop.
+
+\smallskip\noindent\textbf{Why two banks suffice.} Each All-Reduce's result feeds the next block, so rounds are causally ordered (several independent micro-batches in flight would need banks per stream). A tile of round $r+2$ can reach chip $i$ only if its sender $j$ already started round $r+2$. Chip $j$ starts round $r+2$ only after holding the complete round-$(r+1)$ result, which includes chip $i$'s round-$(r+1)$ contribution. Chip $i$ produces that contribution only after its own round-$r$ result was complete and drained. So when any round-$(r+2)$ tile reaches chip $i$, the bank that round $r$ used, which round $r+2$ reuses, is free. One bank is not enough: under link jitter, a fast peer's round-$(r+1)$ tile can arrive while the slow chip's round-$r$ slot is still open. The functional tests confirm both statements (Section~\ref{sec:verif}).
+
+\subsection{Two-hop mode}
+Direct mode sends $(N-1)\times$ the payload, which saturates slow links at large batch. In two-hop mode tile $k$ has an owner, chip $k \bmod N$. In the first hop each chip pushes tile $k$ only to its owner, which reduces on arrival. Once all $N$ contributions are in, the owner pushes the finished tile to every other chip, which writes it straight to its activation buffer. Each hop-1 link carries only one owner's tiles in index order, and each owner forwards its finished tiles in index order, so receivers still infer tile identity from arrival order. Traffic per chip falls to $2(N-1)/N$ of the payload (1.75\x{} at TP=8) at the cost of a second hop. One bank of owned tiles suffices: a chip can contribute to tile $k$ of round $r+1$ only after receiving round $r$'s finished tile $k$, and the owner frees the slot before forwarding.
+
+\subsection{Dimension-wise mode for tori}
+On a TPU-style torus~\cite{tpuv4} a chip has direct links only to its neighbours, so direct mode becomes multi-hop. In dimension-wise mode, for each tile, chip $i$ exchanges its running sum with partner $i \oplus 2^r$ (a direct neighbour) in step $r$ and adds on arrival. After $\log_2 N$ neighbour hops every chip holds the sum. Each step's sends leave in tile order, so arrival order still identifies the tile. One bank suffices, because a chip produces round $r+1$ only after finishing round $r$. A partner that is ahead may deliver a few tiles before the local partial is ready; they wait in a small receive buffer (peak \dimPeak{} tiles in our stress tests; we provision 32).
+
+\subsection{Choosing the mode}
+The best mode depends on the payload, $N$ and the link. On a full mesh, \sw\ picks the mode before each All-Reduce from a closed-form estimate. With GEMM duration $G$, payload $P$, tile size $s$, $A$ arrays, link latency $L$ and bandwidth $B$:
+\begin{align}
+\hat t_{\text{direct}} &= \max\!\big(0, \tfrac{(N-1)P}{B} - G\big) + L + \tfrac{A(N-1)s}{B},\label{eq:direct}\\
+\hat t_{\text{2hop}} &= \max\!\big(0, \tfrac{2(N-1)P}{NB} - G\big) + 2L + \tfrac{(A+N-1)s}{B}.\label{eq:twohop}
+\end{align}
+The first term is the traffic backlog not hidden by the GEMM, the second the hop latency and the third the serialization of the final wave. Every input is known before the layer runs. Over \hybridCases{} mesh configurations (6 link rates, 2 models, 2 layers, TP 2/4/8, batch 1/4/16/64) the rule picks the faster mode \hybridHits{} times; when it misses, the cost is at most \hybridMiss\%. On a torus the hop structure makes a closed form unwieldy, so the mode comes from a table profiled offline per layer shape, TP degree and link rate.
+
+\subsection{Hardware}\label{sec:hwdesign}
+Per chip, \sw\ adds an accumulator SRAM (two banks for direct mode; one bank of owned tiles for two-hop; one bank plus the receive buffer for dimension-wise), 64 FP32 adder lanes (64 elements per cycle, fed by four 512-bit SRAM sub-banks), and a controller with per-link arrival counters, per-slot contribution counters, and bank and forward pointers. The controller needs, per All-Reduce, only $N$, $T$, the mode and the base address. Section~\ref{sec:hw} reports area. A deployment would add a few header bits per message (e.g., a round-parity bit) so that a hardware fault that breaks assumption A2 or A4 is detected rather than silently mis-summed; we do not evaluate this.
+
+% =====================================================================
+\section{Methodology}\label{sec:method}
+% =====================================================================
+\subsection{Chip and tile model}
+Each chip has four 128\x{}128 BF16 weight-stationary arrays at \pClock\,GHz and \pHBM\,TB/s of HBM. The tile \emph{order} and wave structure come from SCALE-Sim (Eq.~\eqref{eq:tile}). SCALE-Sim's weight-stationary model reloads the weights at every fold, so the Llama-3.1-8B down\_proj at TP=8 would take \ssOne\us\ on one array (\ssFour\us\ on four), against \gemmDown\us\ to stream its weights from HBM; real decode GEMMs are memory-bound. We therefore scale the GEMM's duration to $\max(\text{weight bytes}/\text{HBM bandwidth}, \text{FLOPs}/\text{peak})$, keeping SCALE-Sim's order and waves. Tiles are 128 columns wide, so a tile is 256\,B per sequence.
+
+\subsection{Network and simulator}
+A discrete-event simulator models each chip with one egress and one ingress port. A message waits for the sender's egress port, serializes at the link bandwidth, reaches the receiver after the link latency, and then waits for the receiver's ingress port in arrival order (cut-through). Each (sender, receiver) pair delivers in order. The mesh experiments connect the $N$ chips of a TP group all-to-all. The torus experiments use 2\x{}1\x{}1, 2\x{}2\x{}1 and 2\x{}2\x{}2 tori with six ICI ports per chip that share the chip's bandwidth, dimension-order routing and store-and-forward hops. All schemes run on the same network model.
+
+\subsection{Platform calibration}\label{sec:calib}
+Five constants describe the platform (Table~\ref{tab:platform}): link latency, link bandwidth, memory staging (writing or reading a buffer so a peer or DMA engine can see it), the time to observe a flag after it lands (poll), and a per-peer flag cost. We first fitted them to SiFAR's eight published 8\x{}H200 measurements of one-shot and two-shot All-Reduce~\cite{sifar} (\calRmsOld\% RMS). All eight are at 8\,KB, so this fit could not separate fixed latency from per-byte cost. Section~\ref{sec:h100} shows how real H100 measurements exposed this, and how we refitted. The final \emph{joint} fit uses 29 targets: SiFAR's eight, 20 H100 All-Reduce timings, and the measured H100 flag latency (\calRmsNew\% RMS). Every scheme, \sw\ included, uses the same constants. A second platform, identical except for \pLowBW\,GB/s links (the single-thread-block copy rate we measured on H100), stresses each design when bandwidth is scarce.
+
+\begin{table}[t]
+\centering\small
+\caption{Platform constants. The joint fit is used everywhere.}
+\label{tab:platform}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Constant & SiFAR-only fit & Joint fit (used) \\
+\midrule
+Link latency $L$ & 201\ns & \pLinkLat\ns \\
+Link bandwidth $B$ & \pOldBW\,GB/s & \pLinkBW\,GB/s \\
+Memory staging & 88\ns & \pMemLat\ns \\
+Flag observe (poll) & \pOldPoll\ns & \pPoll\ns \\
+Per-peer flag cost & 38\ns & \pFlagPeer\ns \\
+\midrule
+Targets / RMS error & 8 / \calRmsOld\% & 29 / \calRmsNew\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The fitted bandwidth (\pLinkBWr\,GB/s) is far below NVLink's peak. It is an \emph{effective} rate for 8--128\,KB collectives, where launch, synchronization and few active thread blocks keep kernels well below the wire rate; it is fitted to what those kernels achieve, not taken from a link specification.
+
+\subsection{Baselines}
+Table~\ref{tab:baselines} lists the schemes. All memory-based baselines start when the producing GEMM ends (the kernel boundary). The ring and the fused push work per tile during the GEMM, like \sw. Several baselines receive free dual buffering, and SiFAR's speculation retries at most once before falling back to waiting for flags; both choices favour the baselines.
+
+The \emph{fused tile push with flags} is the strongest baseline almost everywhere, and it is built from \sw's own code. It runs the same dataflow (direct, two-hop, or dimension-wise on a torus, with an oracle picking the fastest), overlaps with the GEMM in the same way, and uses the same link model. Each tile carries a 64\,B flag, and the receiver spends one poll plus one memory staging before it can add the tile. The sender's flag-write cost is free. Setting poll, memory staging and flag size to zero reproduces \sw\ exactly, which our verification checks. The difference between the two is therefore precisely the readiness mechanism.
+
+\begin{table}[t]
+\centering\small
+\caption{Schemes compared.}
+\label{tab:baselines}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{2.05cm}p{2.6cm}p{3.35cm}@{}}
+\toprule
+Scheme & Represents & Main costs modelled \\
+\midrule
+Oneshot & vLLM / TRT-LLM one-shot & stage; barrier; pull $(N\!-\!1)P$; reduce; barrier \\
+Twoshot & TRT-LLM two-shot & stage; barrier; reduce-scatter pull; flag; all-gather pull; barrier \\
+SiFAR-style & SiFAR~\cite{sifar} & dual buffers; speculative pull, validate, retry once \\
+Rec.\ doubling & MPI~\cite{thakur}, NVRAR~\cite{nvrar} & $\log_2 N$ pairwise rounds with flags \\
+LL128 push & NCCL LL128~\cite{nccl} & flag in every 128\,B line; poll; no barriers \\
+RoCC/T3 ring & RoCC~\cite{rocc}, T3~\cite{t3} & per-tile ring, $2(N\!-\!1)$ steps, memory and doorbell per step \\
+Fused push + flags & FLUX~\cite{flux}, TileLink~\cite{tilelink}, \cite{wang2023,punniyamurthy} & \sw's dataflow, plus 64\,B flag, poll and memory read per tile \\
+\midrule
+\sw\ (hybrid) & this work & arrival order; reduce on arrival \\
+Ideal & lower bound & last tile's hop; no sync or memory \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Workloads and metric}
+We use the o\_proj and down\_proj All-Reduces of Llama-3.1-8B and -70B~\cite{llama3} at TP 2--8 and batch 1--16 (64 in the hybrid-rule grid), plus Llama-3.2-1B/3B and Llama-3.1-405B for the end-to-end study. The metric is \emph{exposed latency}: the time from the last chip finishing its GEMM until every chip holds the reduced result.
+
+\subsection{Verification}\label{sec:verif}
+A single script reruns 44 independent checks. They compare the calibration targets with the numbers in the SiFAR paper's text and re-fit the joint calibration. They check the tile formula against SCALE-Sim, hand-derived latencies, breakdown sums and traffic per chip, and recompute random rows of the result tables from scratch. They also check the identity between the fused baseline and \sw, the hybrid-rule claim, torus geometry, the token-time model's parameter counts against the published 8.03\,B and 70.55\,B, the hardware-cost arithmetic, the RTL (including that the controller test catches a re-injected bug), and that every number and figure in this paper regenerates. \emph{Functional} simulations carry real values through up to \fcMaxTiles{} tiles per configuration, with the receivers inferring (round, tile) only from per-link arrival order, under random start skew and up to 10\us\ of per-message link jitter. All three modes produce zero wrong sums and zero order errors. Direct mode with a single bank overflows (\ovFour{} tiles at $N{=}4$ and \ovEight{} at $N{=}8$ under 10\us\ jitter) and never completes those rounds; with two banks it never overflows. The checks found real errors during the project, including a controller that did not count the local tile (Section~\ref{sec:hw}), an over-optimistic hybrid-rule claim, and an energy comparison that mixed modes; all are fixed.
+
+% =====================================================================
+\section{Grounding the Model on Real H100s}\label{sec:h100}
+% =====================================================================
+We ran two benchmarks on one Zaratan node with 4\x{}H100 SXM GPUs, every pair connected by NVLink (NV6). (1)~PyTorch's symmetric-memory one-shot and two-shot All-Reduce, BF16, TP 2 and 4, 8--128\,KB, timed as 200 calls inside one CUDA graph, three repeats (spread under 3\%). (2)~A CuPy flag ping-pong. One thread on each of two GPUs writes a counter into the peer's memory over NVLink with a system-scope fence and spins on its own copy, giving the one-way time for one GPU to observe a flag written by another. We also ran it with both flags on one GPU, while both GPUs run a large GEMM on another stream, and with 0--64\,KB copied by 256 threads before the flag. Table~\ref{tab:h100} summarizes the results.
+
+\begin{table}[t]
+\centering\small
+\caption{Measurements on 4\x{}H100 (Zaratan).}
+\label{tab:h100}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Measurement & Result \\
+\midrule
+One-/two-shot All-Reduce, TP 2/4, 8--128\,KB & \hARMin--\hARMax\us \\
+NCCL All-Reduce, same sizes (eager) & \hNcclMin--\hNcclMax\us \\
+One-way flag between GPUs (NVLink) & \hFlagMin--\hFlagMax\us \\
+\quad both flags on one GPU & \hFlagLocal\us \\
+\quad while both GPUs run a large GEMM & \hFlagLoad\us \\
+One-way 256\,B tile, then flag & \hTileFlag\us \\
+Copy sweep, one block: latency & \hSweepLat\ns \\
+\quad bandwidth & \hSweepBW\,GB/s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\smallskip\noindent\textbf{The first calibration was wrong for larger payloads.} Tested out of sample, the SiFAR-only fit predicted the 8--16\,KB H100 latencies within \oldSmallMin\% to \oldSmallMax\%, but over-predicted 32--128\,KB by up to \oldBigMax\% (Fig.~\ref{fig:calib}). Its bandwidth, \pOldBW\,GB/s, matches the copy rate of a \emph{single} thread block (\hSweepBW\,GB/s in our sweep), whereas real collective kernels use many blocks. With every SiFAR target at one payload size, the fit had no way to tell. We refitted jointly (Section~\ref{sec:calib}). All 20 H100 All-Reduce points are now within \calHErrMin\% to \calHErrMax\%, and SiFAR's own in-switch latencies, which were never fitted, are predicted within \oosErrMin\% to \oosErrMax\% (previously \oldOosMin\% to \oldOosMax\%). Every experiment in this paper uses the joint fit. The fit is not uniformly good: SiFAR's eight 8-GPU NVSwitch numbers are matched only within \calSErrMin\% to \calSErrMax\%, because one set of constants must cover two topologies. A run on A100 GPUs is held out of every fit as a further test and was not complete at the time of writing.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/calibration.pdf}
+\caption{H100 All-Reduce latency at TP=4 versus the model. The SiFAR-only fit, whose eight targets are all at 8\,KB, over-predicts large payloads by up to \oldBigMax\%; the joint fit tracks every measured point within $\pm$\calHErrAbsMax\%.}
+\label{fig:calib}
+\end{figure}
+
+\smallskip\noindent\textbf{The cost \sw\ removes is real, and our model underestimates it.} One GPU observed a peer's flag after \hFlagMin--\hFlagMax\us. The joint fit models this one-way time as link latency plus poll, \pOneWayModel\us, so it misses this target by \calFlagErr\%: the model is conservative for \sw. With both flags on the same GPU the loop still takes \hFlagLocal\us, so the cost comes from the memory fences and polling needed for cross-device ordering, not from the NVLink wire. A lighter-weight signalling primitive may be cheaper than our ping-pong, which is one more reason we report the break-even rather than a single platform. Polling while the GPUs run a large GEMM, as a fused kernel does, costs \hFlagLoadPct\% more (\hFlagLoad\us).
+
+This run validates the baselines and the cost that \sw\ removes. It does not test \sw's mechanism: GPUs are not systolic arrays, and a GPU's stores to peer memory are not ordered without fences.
+
+% =====================================================================
+\section{Evaluation}\label{sec:eval}
+% =====================================================================
+Unless stated otherwise, results use Llama-3.1-8B down\_proj at TP=8 on the calibrated full mesh.
+
+\subsection{Latency breakdown}
+Fig.~\ref{fig:exp1} breaks down the exposed latency at 8\,KB. The memory-based schemes spend most of their time on synchronization and memory staging; the per-tile ring needs 14 dependent steps, each with a memory access. The fused push hides the data movement inside the GEMM, but every tile still pays a poll and a memory read, leaving \eOneFused\us. \sw\ takes \eOneSwati\us, \eOneSwatiGap\us\ above the ideal bound of one hop for the last tile, which is \eOneVsFused\x{} faster than the fused push and \eOneVsOneshot\x{} faster than one-shot.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/exp1.pdf}
+\caption{Exposed All-Reduce latency at 8\,KB, TP=8, calibrated platform, by cost category on the critical chip.}
+\label{fig:exp1}
+\end{figure}
+
+\subsection{Scaling with TP degree}
+From TP=2 to TP=8, \sw's exposed latency stays between \eTwoMin\ and \eTwoMax\us\ on the calibrated platform (\eTwoLowMin--\eTwoLowMax\us\ at \pLowBWr\,GB/s), while every baseline grows with the number of peers it must synchronize with. Direct mode sends $(N-1)P$ per chip and two-hop about $1.75P$ at TP=8.
+
+\subsection{Batch size and the hybrid rule}
+Larger batches mean larger payloads, so traffic, not synchronization, eventually dominates. Fig.~\ref{fig:exp3} shows the speedup of the hybrid over the best baseline (the fused push in all 24 cases) for batch 1--16 (payloads 8--256\,KB). On the calibrated platform \sw\ is \eThreeCalMin--\eThreeCalMax\x{} faster. With \pLowBWr\,GB/s links it is \eThreeLowMin--\eThreeLowMax\x{} faster and never slower, falling toward 1\x{} at large batch, where both designs are bandwidth-bound. Two-hop mode is what keeps \sw\ ahead on slow links: at 32\,KB and \pLowBWr\,GB/s, direct push alone takes \eThreeDirLow\us\ against the fused push's \eThreeFusLow\us, while two-hop takes \eThreeTwoLow\us. The hybrid rule picks the faster mode in \eThreeHits{} of these 24 cases. Its two misses (70B at batch 12, calibrated; 70B at batch 2, \pLowBWr\,GB/s) cost \eThreeMissMin\% and \eThreeMissMax\%. The second slightly exceeds the \hybridMiss\% worst case of the \hybridCases-configuration grid, which does not include batch 2 or 12.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/exp3.pdf}
+\caption{Speedup of \sw\ (hybrid) over the best baseline versus batch size, TP=8, down\_proj. Legend: model, link bandwidth in GB/s. The dotted line marks 1\x{}.}
+\label{fig:exp3}
+\end{figure}
+
+The o\_proj GEMM is shorter (\gemmO\us\ versus \gemmDown\us\ at TP=8), so it hides less traffic. The hybrid still wins everywhere: \eOpCalA\x{}, \eOpCalB\x{} and \eOpCalC\x{} at 8, 32 and 128\,KB on the calibrated platform, and \eOpLowA\x{}, \eOpLowB\x{} and \eOpLowC\x{} at \pLowBWr\,GB/s.
+
+\subsection{Torus topology}
+On 2\x{}1\x{}1 to 2\x{}2\x{}2 tori with the chip's bandwidth split over six ports, baselines use their natural mappings: the ring follows a Gray-code Hamiltonian cycle of neighbour hops, recursive-doubling partners are neighbours, and everything else is routed. Across both models, both layers and batch 1--16, the hybrid is \torusCalMin--\torusCalMax\x{} faster than the best baseline on the calibrated platform and \torusLowMin--\torusLowMax\x{} at \pLowBWr\,GB/s. Dimension-wise mode is chosen in \torusDim{} of 48 configurations. At 8\,KB, \sw\ takes \torusSwatiEight\us\ against a torus ideal of \torusIdealEight\us\ (three hops across the cube) and \torusFusedEight\us\ for the fused push, which is the best baseline in \torusFusedBest{} of all \torusAll{} torus and mesh configurations.
+
+\subsection{Where the gain comes from, and when it vanishes}\label{sec:ablation}
+Fig.~\ref{fig:ablation} adds \sw's ingredients one at a time to the same per-tile push code. Starting from a push after the GEMM with flags (A), overlapping with the GEMM (B, which equals the fused baseline) gives \abRBAMin--\abRBAMax\x{}. Removing the flag poll (C) gives \abRCBMin--\abRCBMax\x{}; it and overlap are each the largest single step in two of the four cases. Removing the memory round trip (D) gives \abRDCMin--\abRDCMax\x{}, and dropping the 64\,B flag bytes (E, which equals \sw) gives \abREDMin--\abREDMax\x{}. Together, the three steps that only \sw\ takes (C--E) give \abCEMin--\abCEMax\x{} on top of the overlap that prior work already provides.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/ablation.pdf}
+\caption{Ablation on the calibrated platform: A~post-GEMM push with flags; B~+overlap with the GEMM (= fused baseline); C~no flag poll; D~no memory round trip; E~no flag bytes (= \sw).}
+\label{fig:ablation}
+\end{figure}
+
+Because the fused baseline and \sw\ differ only in readiness, \sw's lead is a function of what readiness costs. Fig.~\ref{fig:breakeven} sweeps the time to observe a remote flag with tiles landing in on-chip SRAM (no memory staging), the most favourable case for the baseline. \sw\ is at least 1.25\x{} faster once observing a flag takes more than \beOneTwoFiveMin--\beOneTwoFiveMax\ns, and at least 1.5\x{} faster above \beOneFiveMin--\beOneFiveMax\ns, depending on payload and bandwidth. With GPU-like memory staging (\pMemLat\ns), \sw\ is at least 1.5\x{} faster for any flag cost above \beStagedMax\ns, because the memory round trip alone costs that much. For comparison, the model's fitted poll time is \pPoll\ns, and the H100 measurement corresponds to about \hPollEquiv\us\ (the measured one-way time minus the \pLinkLat\ns\ link latency).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/breakeven.pdf}
+\caption{Break-even: \sw's speedup over the fused push with flags as the time to observe a remote flag grows, with tiles landing in SRAM. Legend: payload, link bandwidth in GB/s. Horizontal lines mark 1.25\x{} and 1.5\x{}.}
+\label{fig:breakeven}
+\end{figure}
+
+\subsection{Sensitivity}
+We varied each calibrated constant on its own over one to two orders of magnitude: link bandwidth 5--800\,GB/s, link latency 25--3200\ns, poll 0--3200\ns, memory staging 0--1200\ns, per-peer flag cost 0--400\ns, and HBM bandwidth 0.7--22\,TB/s. \sw\ never loses; the lowest speedup is \eFiveMin\x{} (5\,GB/s links, 32\,KB). The gain shrinks toward 1 only when both designs become bandwidth-bound or latency-bound, or when synchronization and memory staging are both free. Table~\ref{tab:corners} shows these ``free synchronization'' corners. With free polling and flags, the memory round trip still gives \sw\ \cornerCalPollMin--\cornerCalPollMax\x{}. With polling, flags and memory staging all free, the two designs converge to \cornerCalAllMin--\cornerLowAllMax\x{}, the residual coming only from the flag bytes. If they are exactly free (zero-byte flags), the two designs are identical.
+
+\begin{table}[t]
+\centering\small
+\caption{Speedup over fused push + flags at 8 and 32\,KB when synchronization is made free.}
+\label{tab:corners}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Corner & \pLinkBWr\,GB/s & \pLowBWr\,GB/s \\
+\midrule
+As calibrated & \cornerCalAsMin--\cornerCalAsMax\x & \cornerLowAsMin--\cornerLowAsMax\x \\
+Free poll and flags & \cornerCalPollMin--\cornerCalPollMax\x & \cornerLowPollMin--\cornerLowPollMax\x \\
+Free poll, flags and memory & \cornerCalAllMin--\cornerCalAllMax\x & \cornerLowAllMin--\cornerLowAllMax\x \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Skew between chips}
+Real chips do not finish their GEMMs together~\cite{synctax}. In each of 400 trials per setting we delay every chip's GEMM by a random amount, uniform in $[0,S]$ or a single straggler late by $S$, for $S$ up to 5\us, at 8 and 32\,KB and on both platforms (\eFourSettings{} settings). \sw's 99th-percentile latency, measured after the slowest chip's GEMM, is below every baseline's in all \eFourSettings{} settings, by \eFourRatMin--\eFourRatMax\x{} over the best one (Fig.~\ref{fig:skew}). No scheme can remove the wait for the slowest chip, but \sw's median idle time per chip stays \eFourIdleMin--\eFourIdleMax\us\ lower. SiFAR's speculation is the design that skew hurts: a pull that reads a peer's buffer too early must be repeated, and its 8\,KB p99 rises from \eFourSifNo\us\ without skew to \eFourSifMin--\eFourSifMax\us. Speculation pays off only when chips run nearly in lockstep.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/skew.pdf}
+\caption{99th-percentile exposed latency under random start skew (8\,KB, calibrated; 400 trials per point). Not shown: oneshot (\eFourOneMin--\eFourOneMax\us), recursive doubling, twoshot and the ring, all slower than \sw.}
+\label{fig:skew}
+\end{figure}
+
+\subsection{End-to-end time per token}
+We model the time per decode token per chip as the TP-sharded weights (QKV, O, gate/up, down) and the KV cache streamed from HBM, plus the two exposed All-Reduces per layer from the simulator, plus the LM head once per token; the best baseline is chosen per All-Reduce. The model has no other per-layer work (norms, attention kernels, launches), so its gains are \emph{upper bounds}. Over batch 1/4/16 and context 1K/8K, Llama-3.1-8B tokens are \sixMeshCalEightMin--\sixMeshCalEightMax\% faster on the calibrated mesh and \sixTorusCalEightMin--\sixTorusCalEightMax\% on the calibrated torus; across both platforms and topologies the range is \sixEightMin--\sixEightMax\%. Llama-3.1-70B gains \sixSeventyMin--\sixSeventyMax\%. Adding 2\us\ of other work per layer lowers the 8B range to \sixEightOvMin--\sixEightOvMax\%. These are the same order as published GPU results for faster All-Reduce: 9.1--18.6\% higher throughput for Llama-3.1-8B at TP 2--8 (SiFAR~\cite{sifar}) and 7--13\% lower inter-token latency on 4 GPUs (Shen et al.~\cite{shen2026}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/useful.pdf}
+\caption{Upper-bound token-latency reduction. Left: by model size (TP=8, batch 1, context 4K, mesh). Right: Llama-3.1-8B by TP degree (same colours).}
+\label{fig:useful}
+\end{figure}
+
+The gain tracks the All-Reduce's share of token time (Fig.~\ref{fig:useful}). At TP=8 on the calibrated platform it is \useCalOne, \useCalThree, \useCalEight, \useCalSeventy\ and \useCalFourOhFive\% for Llama 1B, 3B, 8B, 70B and 405B (from \useLowOne\% down to \useLowFourOhFive\% at \pLowBWr\,GB/s). It grows with TP degree, from \tpTwoCal\% at TP=2 to \tpSixteenCal\% (\pLinkBWr\,GB/s) and \tpSixteenLow\% (\pLowBWr\,GB/s) at TP=16 for the 8B model, so \sw\ makes high TP degrees more worthwhile. Two derived views: at the token latency the baseline reaches with batch 4/8/16/32, \sw\ can serve batch 7/11/20/35, i.e.\ \isoMin--\isoMax\x{} more concurrent requests; and a 10{,}000-token reasoning response (batch 1, average context 8K) finishes \rsEightMin--\rsEightMax\,s sooner for the 8B model and \rsSeventyMin--\rsSeventyMax\,s sooner for 70B.
+
+\subsection{Energy}
+Per chip and All-Reduce (8 and 32\,KB, both designs in the same mode), the fused push sends 64\,B of flag per 256\,B tile per peer, 25\% more wire bytes at 8\,KB. Using CACTI~7 SRAM energy~\cite{cacti7} at 45\,nm (0.083/0.150\,pJ/bit read/write) and \emph{assumed} link (2--10\,pJ/bit) and HBM (3.9\,pJ/bit) energies, \sw\ uses \enSramMin--\enSramMax\% less energy than the fused push when the baseline lands tiles in SRAM, and \enHbmMin--\enHbmMax\% less when it lands them in HBM. Energy is the argument that survives on chips where flags are cheap.
+
+\subsection{Hardware cost}\label{sec:hw}
+We wrote Verilog for the FP32 adder lane, a BF16 multiply-accumulate processing element (the array's cell, as a reference), and the controller. We simulated it with Icarus Verilog against NumPy: 2{,}000 random FP32 additions are all within 1~ulp (round-toward-zero), 2{,}000 BF16 products are exact, and the controller matches a reference model cycle by cycle for $N=2/4/8$ over 15 random runs, including \ctrlBoth{} cycles in which a peer tile and the local tile arrive together (\ctrlSame{} of them for the same slot). This test found a real bug: the first controller counted only the $N-1$ peer contributions, so under skew a slot could complete before the local tile was added. Re-injecting that bug into a copy of the fixed controller makes the test report \ctrlMutant{} mismatches. We synthesized with Yosys~\cite{yosys} on the open Nangate45 library and sized the SRAM with CACTI~7, for FP32 accumulators covering a 32\,KB BF16 payload at TP=8, in four sub-banks with 512-bit ports (64 lanes per cycle).
+
+\begin{table}[t]
+\centering\small
+\caption{Area at 45\,nm, relative to four 128\x{}128 BF16 arrays (\hwArrays\,mm$^2$).}
+\label{tab:hw}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Mode & SRAM & Area & Share \\
+\midrule
+Direct (2 banks) & \hwDirKB\,KB & \hwDirArea\,mm$^2$ & \hwDirPct\% \\
+Two-hop (owned tiles) & \hwTwoKB\,KB & \hwTwoArea\,mm$^2$ & \hwTwoPct\% \\
+Dimension-wise (+32-tile buffer) & \hwDimKB\,KB & \hwDimArea\,mm$^2$ & \hwDimPct\% \\
+All three modes (torus) & \hwHybKB\,KB & \hwHybArea\,mm$^2$ & \hwHybPct\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:hw} shows that SRAM dominates: the 64 adder lanes (\hwDatapath\,mm$^2$) and the controller (\hwCtrl\,mm$^2$) are small. The SRAM access time (at most \hwDirAcc\ns) fits a \pClock\,GHz cycle. If the accumulators reuse an existing on-chip activation buffer, only the lanes and controller remain: \hwReuse\% of the arrays. The floating-point units are simplified (normal numbers only, round toward zero), and the array reference uses the same simplification, so the ratio is like-for-like. Absolute areas would be several times smaller at a modern node; the percentage is the meaningful number, since both sides scale.
+
+% =====================================================================
+\section{Discussion}\label{sec:discussion}
+% =====================================================================
+\smallskip\noindent\textbf{Does \sw\ matter on TPU-class chips?} The answer depends on one number that is not public: how long a TPU-class core takes to observe a remote semaphore. TPU kernels written in Pallas wait on DMA receive semaphores that the arriving data increments~\cite{pallas}. That is close in spirit to \sw's arrival counting, but it works per transfer, not per tile: identifying individual tiles that way needs a semaphore and a DMA per tile, or a wait on the whole buffer. On a TPU v4-like 2\x{}2\x{}2 torus (six links of 50\,GB/s per chip~\cite{tpuv4}, Llama-3.1-8B down\_proj, 8--128\,KB), \sw\ is \tpuGpuMin--\tpuGpuMax\x{} faster than the fused push with GPU-calibrated synchronization costs, and \tpuSemMin--\tpuSemMax\x{} with an \emph{assumed} cheap semaphore (100\ns\ to observe, tiles landing in SRAM in 20\ns). The second number is a placeholder until the semaphore cost is measured, which a few hours on a four-chip TPU slice would settle. Recent inference accelerators treat this latency as a first-order problem: Google's TPU~8i adds a collectives acceleration engine and a lower-diameter network for low-latency inference~\cite{tpu8}.
+
+\smallskip\noindent\textbf{Threats to validity.}
+(1)~The platform is calibrated on GPUs (H200 and H100), because no systolic-accelerator measurements of small All-Reduces are public; the break-even analysis is our answer to this. (2)~The baselines are models of the real systems, calibrated to measurements. The fused baseline shares \sw's code, which isolates the readiness mechanism but does not capture implementation details of FLUX or TileLink; it is also not charged for the GEMM slowdown that fusing communication into GEMM kernels can cause on GPUs~\cite{ncclx}, which favours it. (3)~We evaluate TP groups of up to 8 chips for the All-Reduce and up to 16 in the token model; larger tori are not evaluated. (4)~Tile timing is tile-granular; the drain of elements within a tile is ignored. (5)~The token model omits non-GEMM work, so its gains are upper bounds. (6)~Energy for links and HBM is assumed.
+
+% =====================================================================
+\section{Related Work}\label{sec:related}
+% =====================================================================
+\smallskip\noindent\textbf{Barrier-free and low-latency collectives.} SiFAR removes barriers from small All-Reduces with dual buffering and speculative, validated pulls~\cite{sifar}. Shen et al.\ bring small GPU collectives to within 7\% of a measured speed-of-light bound~\cite{shen2026}; NCCL's LL and LL128 protocols pack a flag into every line of data~\cite{nccl}. NVRAR applies recursive doubling to multi-node inference~\cite{nvrar}, and NCCLX removes handshake barriers with double buffering at 100k-GPU scale~\cite{ncclx}. All of them still detect readiness at run time, by flags or validation. \sw\ needs no run-time readiness signal, because readiness follows from order.
+
+\smallskip\noindent\textbf{Overlapping the GEMM with its collective.} CoCoNet~\cite{coconet}, XLA's decomposition~\cite{wang2023}, fused computation-collectives~\cite{punniyamurthy}, FLUX~\cite{flux} and TileLink~\cite{tilelink} overlap communication with the producing GEMM in software; T3~\cite{t3} tracks producer stores in hardware and triggers DMA with near-memory reduction; RoCC offloads collective reductions and messaging to GPU raster-operation units~\cite{rocc}; ACE offloads collectives to an endpoint engine~\cite{ace}. \sw\ inherits overlap from this line of work. Its contribution is removing the per-tile readiness signal that all of them keep.
+
+\smallskip\noindent\textbf{In-network and offloaded reduction.} CAIS merges tensor-parallel reductions inside NVSwitch~\cite{cais}, and MTIA~300 offloads collectives to on-chip message engines with near-memory reduction, ordered by explicit synchronization fields and semaphores~\cite{mtia300}. \sw\ needs no switch, which matters for direct-connect tori, and its reduction happens on arrival at the endpoint.
+
+\smallskip\noindent\textbf{Determinism.} Groq's TSP removes run-time synchronization through a global compile-time schedule and clock alignment~\cite{groq}. Cerebras' wafer-scale engine triggers tasks on data arrival within the wafer~\cite{cerebras}. \sw\ sits between them: it needs only per-link order, not global timing, and works between chips.
+
+% =====================================================================
+\section{Conclusion}
+% =====================================================================
+On a systolic accelerator the order of a GEMM's output tiles is fixed, and links are ordered; together they make per-tile readiness signals unnecessary. \sw\ uses this to reduce each tile on arrival, with no flags, polls, memory round trips or global clock, in three dataflows and at about 1.5\% of the arrays' area or less. Grounded in published H200 data, real H100 measurements and synthesized RTL, it is at least 1.5\x{} faster than the strongest prior design whenever observing a remote flag takes more than a few hundred nanoseconds, and \eThreeCalMin--\eThreeCalMax\x{} faster with GPU-calibrated costs. Measuring that cost on TPU-class hardware is the most important next step.
+
+\section*{Acknowledgments and AI-Use Disclosure}
+This work was done for CMSC818J at the University of Maryland, taught by Prof.\ Bahar Asgari. Measurements used the Zaratan cluster of the UMD Division of Information Technology. Large parts of the simulator, analysis scripts and text were produced with the help of an AI assistant (Claude, Anthropic) under the author's direction, as permitted with disclosure by the course policy. The author ran all Zaratan measurements. Every number in this paper is regenerated from the committed results by \texttt{paper/build\_assets.py}, and the project's 44 verification checks rerun with \texttt{tools/verify\_all.py}.
+
+\IfFileExists{IEEEtran.bst}{\bibliographystyle{IEEEtran}}{\bibliographystyle{ieeetr}}
+\bibliography{refs}
+\end{document}

@@ -1,0 +1,28 @@
+CACTI 45 nm SRAM: 0.083 pJ/bit read, 0.150 pJ/bit write (16 KB sub-bank, 64 B access)
+Assumed: HBM 3.9 pJ/bit; link (2.0, 5.0, 10.0) pJ/bit
+
+Per chip, per All-Reduce (TP=8, Llama-3.1-8B down_proj): energy saving of Swati vs fused push + flags
+  105.8 GB/s   8 KB  landing in SRAM link  2.0 pJ/b: wire 57344B vs 71680B (224 flags)  1131.44 vs 1494.53 nJ  ->  24.3% less
+  105.8 GB/s   8 KB  landing in SRAM link  5.0 pJ/b: wire 57344B vs 71680B (224 flags)  2507.70 vs 3214.85 nJ  ->  22.0% less
+  105.8 GB/s   8 KB  landing in SRAM link 10.0 pJ/b: wire 57344B vs 71680B (224 flags)  4801.46 vs 6082.05 nJ  ->  21.1% less
+  105.8 GB/s   8 KB  landing in HBM  link  2.0 pJ/b: wire 57344B vs 71680B (224 flags)  1131.44 vs 5833.65 nJ  ->  80.6% less
+  105.8 GB/s   8 KB  landing in HBM  link  5.0 pJ/b: wire 57344B vs 71680B (224 flags)  2507.70 vs 7553.97 nJ  ->  66.8% less
+  105.8 GB/s   8 KB  landing in HBM  link 10.0 pJ/b: wire 57344B vs 71680B (224 flags)  4801.46 vs 10421.17 nJ  ->  53.9% less
+  105.8 GB/s  32 KB  landing in SRAM link  2.0 pJ/b: wire 229376B vs 243712B (224 flags)  4525.76 vs 5209.75 nJ  ->  13.1% less
+  105.8 GB/s  32 KB  landing in SRAM link  5.0 pJ/b: wire 229376B vs 243712B (224 flags)  10030.78 vs 11058.83 nJ  ->   9.3% less
+  105.8 GB/s  32 KB  landing in SRAM link 10.0 pJ/b: wire 229376B vs 243712B (224 flags)  19205.82 vs 20807.31 nJ  ->   7.7% less
+  105.8 GB/s  32 KB  landing in HBM  link  2.0 pJ/b: wire 229376B vs 243712B (224 flags)  4525.76 vs 19962.76 nJ  ->  77.3% less
+  105.8 GB/s  32 KB  landing in HBM  link  5.0 pJ/b: wire 229376B vs 243712B (224 flags)  10030.78 vs 25811.85 nJ  ->  61.1% less
+  105.8 GB/s  32 KB  landing in HBM  link 10.0 pJ/b: wire 229376B vs 243712B (224 flags)  19205.82 vs 35560.33 nJ  ->  46.0% less
+   20.1 GB/s   8 KB  landing in SRAM link  2.0 pJ/b: wire 57344B vs 71680B (224 flags)  1131.44 vs 1494.53 nJ  ->  24.3% less
+   20.1 GB/s   8 KB  landing in SRAM link  5.0 pJ/b: wire 57344B vs 71680B (224 flags)  2507.70 vs 3214.85 nJ  ->  22.0% less
+   20.1 GB/s   8 KB  landing in SRAM link 10.0 pJ/b: wire 57344B vs 71680B (224 flags)  4801.46 vs 6082.05 nJ  ->  21.1% less
+   20.1 GB/s   8 KB  landing in HBM  link  2.0 pJ/b: wire 57344B vs 71680B (224 flags)  1131.44 vs 5833.65 nJ  ->  80.6% less
+   20.1 GB/s   8 KB  landing in HBM  link  5.0 pJ/b: wire 57344B vs 71680B (224 flags)  2507.70 vs 7553.97 nJ  ->  66.8% less
+   20.1 GB/s   8 KB  landing in HBM  link 10.0 pJ/b: wire 57344B vs 71680B (224 flags)  4801.46 vs 10421.17 nJ  ->  53.9% less
+   20.1 GB/s  32 KB  landing in SRAM link  2.0 pJ/b: wire 57344B vs 60928B (56 flags)  1131.44 vs 1302.44 nJ  ->  13.1% less
+   20.1 GB/s  32 KB  landing in SRAM link  5.0 pJ/b: wire 57344B vs 60928B (56 flags)  2507.70 vs 2764.71 nJ  ->   9.3% less
+   20.1 GB/s  32 KB  landing in SRAM link 10.0 pJ/b: wire 57344B vs 60928B (56 flags)  4801.46 vs 5201.83 nJ  ->   7.7% less
+   20.1 GB/s  32 KB  landing in HBM  link  2.0 pJ/b: wire 57344B vs 60928B (56 flags)  1131.44 vs 4990.69 nJ  ->  77.3% less
+   20.1 GB/s  32 KB  landing in HBM  link  5.0 pJ/b: wire 57344B vs 60928B (56 flags)  2507.70 vs 6452.96 nJ  ->  61.1% less
+   20.1 GB/s  32 KB  landing in HBM  link 10.0 pJ/b: wire 57344B vs 60928B (56 flags)  4801.46 vs 8890.08 nJ  ->  46.0% less

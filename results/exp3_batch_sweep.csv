@@ -1,0 +1,25 @@
+platform,model,batch,payload_KB,best_baseline,best_baseline_us,swati_direct_us,swati_2hop_us,swati_hybrid_us,hybrid_mode,hybrid_picked_faster_mode,ideal_us,hybrid_speedup
+calibrated (106 GB/s),llama-3.1-8b,1,8,fused-tile-flag,1.531,0.439,0.781,0.439,direct,yes,0.374,3.49
+calibrated (106 GB/s),llama-3.1-8b,2,16,fused-tile-flag,1.599,0.507,0.82,0.507,direct,yes,0.376,3.15
+calibrated (106 GB/s),llama-3.1-8b,4,32,fused-tile-flag,1.735,0.643,0.898,0.643,direct,yes,0.382,2.7
+calibrated (106 GB/s),llama-3.1-8b,8,64,fused-tile-flag,2.007,0.915,1.054,0.915,direct,yes,0.392,2.19
+calibrated (106 GB/s),llama-3.1-8b,12,96,fused-tile-flag,3.369,2.291,1.297,1.297,two-hop,yes,0.403,2.6
+calibrated (106 GB/s),llama-3.1-8b,16,128,fused-tile-flag,3.525,4.46,1.472,1.472,two-hop,yes,0.414,2.39
+calibrated (106 GB/s),llama-3.1-70b,1,16,fused-tile-flag,1.531,0.439,0.781,0.439,direct,yes,0.374,3.49
+calibrated (106 GB/s),llama-3.1-70b,2,32,fused-tile-flag,1.599,0.507,0.82,0.507,direct,yes,0.376,3.15
+calibrated (106 GB/s),llama-3.1-70b,4,64,fused-tile-flag,1.735,0.643,0.898,0.643,direct,yes,0.382,2.7
+calibrated (106 GB/s),llama-3.1-70b,8,128,fused-tile-flag,2.007,0.915,1.054,0.915,direct,yes,0.392,2.19
+calibrated (106 GB/s),llama-3.1-70b,12,192,fused-tile-flag,2.279,1.187,1.21,1.21,two-hop,no,0.403,1.88
+calibrated (106 GB/s),llama-3.1-70b,16,256,fused-tile-flag,2.551,1.459,1.366,1.366,two-hop,yes,0.414,1.87
+low bandwidth (20 GB/s),llama-3.1-8b,1,8,fused-tile-flag,1.892,0.728,0.946,0.728,direct,yes,0.384,2.6
+low bandwidth (20 GB/s),llama-3.1-8b,2,16,fused-tile-flag,3.278,1.49,1.201,1.201,two-hop,yes,0.397,2.73
+low bandwidth (20 GB/s),llama-3.1-8b,4,32,fused-tile-flag,3.759,7.196,1.558,1.558,two-hop,yes,0.423,2.41
+low bandwidth (20 GB/s),llama-3.1-8b,8,64,fused-tile-flag,5.106,18.609,2.854,2.854,two-hop,yes,1.118,1.79
+low bandwidth (20 GB/s),llama-3.1-8b,12,96,fused-tile-flag,7.139,30.022,5.5,5.5,two-hop,yes,3.971,1.3
+low bandwidth (20 GB/s),llama-3.1-8b,16,128,fused-tile-flag,9.69,41.435,8.418,8.418,two-hop,yes,6.824,1.15
+low bandwidth (20 GB/s),llama-3.1-70b,1,16,fused-tile-flag,1.892,0.728,0.946,0.728,direct,yes,0.384,2.6
+low bandwidth (20 GB/s),llama-3.1-70b,2,32,fused-tile-flag,2.249,1.085,1.15,1.15,two-hop,no,0.397,1.96
+low bandwidth (20 GB/s),llama-3.1-70b,4,64,fused-tile-flag,3.759,3.535,1.558,1.558,two-hop,yes,0.423,2.41
+low bandwidth (20 GB/s),llama-3.1-70b,8,128,fused-tile-flag,4.89,26.359,2.659,2.659,two-hop,yes,0.475,1.84
+low bandwidth (20 GB/s),llama-3.1-70b,12,192,fused-tile-flag,5.547,49.184,3.496,3.496,two-hop,yes,0.527,1.59
+low bandwidth (20 GB/s),llama-3.1-70b,16,256,fused-tile-flag,8.002,72.008,5.687,5.687,two-hop,yes,3.163,1.41

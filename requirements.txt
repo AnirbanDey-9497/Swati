@@ -1,0 +1,7 @@
+# Local (laptop) dependencies for the simulator, experiments and paper assets.
+# Versions are the ones the results were produced with; newer ones should work.
+# PyTorch and CuPy are needed only on Zaratan (see zaratan/setup_env.sh).
+numpy>=2.0        # tested 2.5.3
+scipy>=1.13       # tested 1.18.1
+matplotlib>=3.9   # tested 3.11.2
+scalesim==3.0.0   # tile-order validation (tools/validate_tiles.py)

@@ -1,0 +1,50 @@
+
+1. SiFAR-only fit (8 KB only, 8xH200)
+  link_lat=201 ns  mem_lat=88 ns  link=15.4 GB/s  poll=781 ns  flag/peer=38 ns   RMS 7.2% over 8 targets
+  oneshot TP2 total                      3.36     3.10     -8%
+  oneshot TP4 total                      4.66     4.19    -10%
+  oneshot TP4 no barriers                2.33     2.21     -5%
+  oneshot TP8 data transfer              4.01     4.28     +7%
+  twoshot TP8 total                      5.11     5.21     +2%
+  twoshot TP8 barriers                   3.15     3.11     -1%
+  twoshot TP8 data transfer              1.96     1.93     -2%
+  twoshot TP4 total                      4.38     4.95    +13%
+  On H100 32-128 KB this fit is off by up to +347%: one payload size cannot separate latency from bandwidth.
+
+2. Joint fit: SiFAR + Zaratan H100 (used everywhere as CALIBRATED)
+  link_lat=371 ns  mem_lat=307 ns  link=105.8 GB/s  poll=768 ns  flag/peer=10 ns   RMS 19.5% over 29 targets
+  oneshot TP2 total                      3.36     3.72    +11%
+  oneshot TP4 total                      4.66     3.90    -16%
+  oneshot TP4 no barriers                2.33     1.61    -31%
+  oneshot TP8 data transfer              4.01     1.65    -59%
+  twoshot TP8 total                      5.11     6.29    +23%
+  twoshot TP8 barriers                   3.15     3.43     +9%
+  twoshot TP8 data transfer              1.96     2.24    +14%
+  twoshot TP4 total                      4.38     6.26    +43%
+  H100 oneshot TP2 8 KB                  4.20     3.72    -11%
+  H100 twoshot TP2 8 KB                  6.06     6.21     +2%
+  H100 oneshot TP2 16 KB                 4.23     3.81    -10%
+  H100 twoshot TP2 16 KB                 6.30     6.30     -0%
+  H100 oneshot TP2 32 KB                 4.48     3.98    -11%
+  H100 twoshot TP2 32 KB                 6.52     6.46     -1%
+  H100 oneshot TP2 64 KB                 4.57     4.32     -5%
+  H100 twoshot TP2 64 KB                 6.36     6.78     +7%
+  H100 oneshot TP2 128 KB                5.52     5.01     -9%
+  H100 twoshot TP2 128 KB                7.22     7.44     +3%
+  H100 oneshot TP4 8 KB                  4.83     3.90    -19%
+  H100 twoshot TP4 8 KB                  6.37     6.26     -2%
+  H100 oneshot TP4 16 KB                 4.81     4.15    -14%
+  H100 twoshot TP4 16 KB                 6.66     6.38     -4%
+  H100 oneshot TP4 32 KB                 4.91     4.67     -5%
+  H100 twoshot TP4 32 KB                 7.28     6.63     -9%
+  H100 oneshot TP4 64 KB                 5.28     5.69     +8%
+  H100 twoshot TP4 64 KB                 7.84     7.11     -9%
+  H100 oneshot TP4 128 KB                6.37     7.75    +22%
+  H100 twoshot TP4 128 KB                7.63     8.09     +6%
+  H100 one-way flag latency              1.96     1.14    -42%
+
+3. Out-of-sample checks with CALIBRATED
+  SiFAR in-switch TP=2: measured 2.36 us, model 2.41 us (+2%)
+  SiFAR in-switch TP=4: measured 2.39 us, model 2.60 us (+9%)
+  SiFAR in-switch TP=8: measured 2.44 us, model 2.94 us (+21%)
+  (A100 results not available yet)

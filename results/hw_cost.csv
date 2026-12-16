@@ -1,0 +1,6 @@
+mode,sram_KB,sram_mm2,total_mm2,pct_of_4_arrays,sram_access_ns
+direct (2 banks),128,1.1595,1.2504,1.0272,0.5109
+two-hop (1 bank of owned tiles),8,0.4290,0.5199,0.4271,0.2775
+dimension-wise (1 bank + 32-tile receive buffer),96,1.3423,1.4332,1.1774,0.3981
+hybrid on mesh (direct + two-hop),128,1.1595,1.2504,1.0272,0.5109
+hybrid on torus (all three modes),160,1.7326,1.8235,1.4980,0.5109

@@ -1,0 +1,78 @@
+== 1. Calibration inputs match the SiFAR paper text (arXiv 2607.08973) ==
+PASS  8 calibration targets equal the numbers quoted in SiFAR Sec. 1/3.2/3.3/6.1
+PASS  out-of-sample SiFAR latencies equal SiFAR Sec. 6.1
+PASS  joint re-fit (SiFAR + Zaratan H100) reproduces the CALIBRATED constants within 3% (RMS 19.5%)
+PASS  model within 25% of all 20 measured H100 All-Reduce points (worst 22%)
+
+== 2. Tile order/timing vs SCALE-Sim ==
+PASS  closed-form tile schedule matches SCALE-Sim on 4 shapes
+
+== 3. Experiments 1-3 audit (hand formulas, bytes, breakdowns, bounds) ==
+PASS  tools/audit_exp123.py reports 0 failures
+
+== 4. Functional correctness (real payloads, order inference, banks) ==
+PASS  0 wrong sums, 0 order errors; 2 banks never overflow (all modes)
+PASS  direct mode with 1 bank does overflow under heavy jitter (so 2 banks are needed)
+
+== 5. RTL ==
+PASS  fp32_add within 1 ulp, bf16_mul exact (2,000 vectors each, iverilog)
+PASS  controller RTL matches the reference cycle by cycle (N=2/4/8, 15 random runs, local+peer same-cycle cases)
+PASS  the controller test catches the original bug re-injected (slot completes at N-1 contributions)
+
+== 6. Results CSVs are current (random rows recomputed from scratch) ==
+PASS  exp3_batch_sweep.csv: 8 random rows recomputed
+PASS  torus_batch_sweep.csv: 8 random rows recomputed
+
+== 7. Mesh hybrid rule (README: faster mode in 263/288 configurations, worst miss 5.9%) ==
+      measured: 263/288 configurations, worst miss 5.9%
+PASS  hybrid rule: 263/288 picks, worst miss <= 6% (as stated in README)
+
+== 8. Torus geometry ==
+PASS  TP=8 -> 2x2x2, TP=4 -> 2x2x1
+PASS  2x2x2 diameter is 3 hops; XOR partners are one-hop neighbours
+PASS  ring is a Hamiltonian cycle of one-hop neighbours
+PASS  dimension-wise sends log2(8) x payload per chip
+
+== 9. Exp 5 sensitivity ==
+PASS  Exp 5 at the calibrated point equals Exp 3 at the same payload
+PASS  Swati's lead over fused push grows with flag-poll time
+PASS  with free flags/memory and zero-byte flags, the advantage disappears exactly
+
+== 10. Exp 6 end-to-end ==
+PASS  llama-3.1-8b: modelled parameters 8.03B vs published 8.03B
+PASS  llama-3.1-70b: modelled parameters 70.55B vs published 70.55B
+PASS  hand-computed token time 774.0 / 704.1 us matches CSV 774.0 / 704.1
+PASS  8B token-latency gains 3.2-19.5% are the same order as published GPU results (SiFAR 9-19%, Shen et al. 7-13%)
+
+== 11. Hardware cost table is self-consistent ==
+PASS  percent = total / 121.7 mm^2 (four arrays) for every row
+PASS  every mode below 1.5% of four 128x128 arrays (largest 1.498%)
+PASS  dimension-wise receive buffer (32 tiles) covers the 21-tile peak seen in stress tests
+
+== 12. Exp 4 skew ==
+PASS  Swati's p99 latency is below every baseline's p99 at every skew level (40 settings)
+PASS  SiFAR model retries at most once per chip under skew (no blind retry storms)
+
+== 13. Ablation and break-even ==
+PASS  each ablation step is never slower than the previous one
+PASS  last ablation step equals Swati's best mode exactly
+PASS  ablation step B equals the fused tile push + flags baseline exactly
+PASS  break-even poll costs increase with the required speedup
+
+== 14. Usefulness ==
+PASS  llama-3.2-1b: modelled parameters 1.24B vs published 1.24B
+PASS  llama-3.2-3b: modelled parameters 3.21B vs published 3.21B
+PASS  llama-3.1-405b: modelled parameters 405.85B vs published 405.85B
+PASS  token-latency gain shrinks as models grow (low bandwidth (20 GB/s))
+PASS  token-latency gain shrinks as models grow (calibrated (106 GB/s))
+PASS  TP=1 has no All-Reduce, so Swati and baseline are identical
+
+== 15. Energy ==
+PASS  energy compares both designs in the same mode
+PASS  the only extra wire bytes in the fused design are its 64 B flags
+
+== 16. Paper ==
+PASS  TPU v4-like design point exists and Swati wins in every case
+PASS  every number and figure in the paper regenerates from the results, and all of its asserts pass
+
+TOTAL CHECKS: 44   TOTAL FAILURES: 0

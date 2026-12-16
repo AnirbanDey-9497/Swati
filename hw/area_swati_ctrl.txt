@@ -1,0 +1,44 @@
+
+7. Printing statistics.
+
+=== swati_ctrl ===
+
+   Number of wires:               4533
+   Number of wire bits:           5187
+   Number of public wires:         182
+   Number of public wire bits:     818
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:               4357
+     AND2_X1                        12
+     AND3_X1                        65
+     AND4_X1                         1
+     AOI211_X1                      69
+     AOI21_X1                       91
+     AOI221_X1                       7
+     AOI222_X1                     131
+     AOI22_X1                       39
+     BUF_X1                         49
+     DFF_X1                        772
+     INV_X1                        413
+     MUX2_X1                       408
+     NAND2_X1                      705
+     NAND3_X1                      176
+     NAND4_X1                       20
+     NOR2_X1                       194
+     NOR3_X1                        71
+     NOR4_X1                         3
+     OAI211_X1                      62
+     OAI21_X1                      243
+     OAI221_X1                     469
+     OAI222_X1                      44
+     OAI22_X1                      262
+     OR2_X1                         13
+     OR3_X1                          4
+     OR4_X1                          1
+     XNOR2_X1                       24
+     XOR2_X1                         9
+
+   Chip area for module '\swati_ctrl': 7756.560000
+

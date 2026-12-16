@@ -1,0 +1,39 @@
+
+7. Printing statistics.
+
+=== bf16_mul ===
+
+   Number of wires:                425
+   Number of wire bits:            536
+   Number of public wires:           8
+   Number of public wire bits:     119
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:                441
+     AND2_X1                        14
+     AND3_X1                         8
+     AND4_X1                        14
+     AOI211_X1                       3
+     AOI21_X1                       23
+     AOI221_X1                       1
+     AOI22_X1                       13
+     INV_X1                         27
+     MUX2_X1                        13
+     NAND2_X1                       73
+     NAND3_X1                       18
+     NAND4_X1                        1
+     NOR2_X1                        36
+     NOR3_X1                        29
+     NOR4_X1                         5
+     OAI211_X1                       2
+     OAI21_X1                       24
+     OAI22_X1                        1
+     OAI33_X1                        1
+     OR2_X1                         17
+     OR3_X1                          7
+     XNOR2_X1                       73
+     XOR2_X1                        38
+
+   Chip area for module '\bf16_mul': 514.710000
+

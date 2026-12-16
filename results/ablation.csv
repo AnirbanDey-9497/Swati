@@ -1,0 +1,21 @@
+link_gbps,payload_KB,step,exposed_us,speedup_vs_A
+105.8,8,A  post-GEMM push + flags,2.124,1.0
+105.8,8,B  + overlap with GEMM,1.531,1.39
+105.8,8,C  + no flag poll,0.763,2.78
+105.8,8,D  + no memory round trip,0.456,4.66
+105.8,8,E  + no flag bytes (Swati),0.439,4.84
+105.8,32,A  post-GEMM push + flags,3.315,1.0
+105.8,32,B  + overlap with GEMM,1.735,1.91
+105.8,32,C  + no flag poll,0.967,3.43
+105.8,32,D  + no memory round trip,0.66,5.02
+105.8,32,E  + no flag bytes (Swati),0.643,5.15
+20.1,8,A  post-GEMM push + flags,3.545,1.0
+20.1,8,B  + overlap with GEMM,1.892,1.87
+20.1,8,C  + no flag poll,1.124,3.15
+20.1,8,D  + no memory round trip,0.817,4.34
+20.1,8,E  + no flag bytes (Swati),0.728,4.87
+20.1,32,A  post-GEMM push + flags,5.112,1.0
+20.1,32,B  + overlap with GEMM,3.759,1.36
+20.1,32,C  + no flag poll,2.331,2.19
+20.1,32,D  + no memory round trip,1.609,3.18
+20.1,32,E  + no flag bytes (Swati),1.558,3.28

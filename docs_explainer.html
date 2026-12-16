@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swati, End to End</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout: one reading column (~70ch) with full-width figure bands; each section pairs
+   "In plain words" with "Technically"; Swati = violet, barrier/flag designs = red. */
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --ink: #16181d;
+  --muted: #5b6270;
+  --line: #dde1e8;
+  --swati: #5a46d1;
+  --swati-soft: #ece9fb;
+  --base: #d6453d;
+  --base-soft: #fbe9e7;
+  --gemm: #9aa1ad;
+  --amber: #c98700;
+  --green: #1d9a6c;
+  --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", Roboto, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111318; --surface: #191c23; --ink: #e8eaef; --muted: #a2a9b6; --line: #2c313b;
+    --swati: #9b8cff; --swati-soft: #262143; --base: #ff7a70; --base-soft: #3a2020;
+    --gemm: #6c7380; --amber: #f0b43c; --green: #45c08f; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111318; --surface: #191c23; --ink: #e8eaef; --muted: #a2a9b6; --line: #2c313b;
+  --swati: #9b8cff; --swati-soft: #262143; --base: #ff7a70; --base-soft: #3a2020;
+  --gemm: #6c7380; --amber: #f0b43c; --green: #45c08f; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 var(--body); }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+.col { max-width: 70ch; }
+header { padding: 48px 0 28px; border-bottom: 1px solid var(--line); }
+h1, h2, h3 { font-family: var(--display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2rem, 4.6vw, 3rem); font-weight: 800; letter-spacing: -0.01em; }
+h2 { font-size: 1.7rem; font-weight: 800; margin-bottom: 12px; }
+h3 { font-size: 1.12rem; font-weight: 700; margin: 0 0 6px; }
+.lede { font-size: 1.12rem; color: var(--muted); margin: 14px 0 0; max-width: 64ch; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 26px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.stat b { display: block; font: 700 1.6rem/1.1 var(--display); color: var(--swati); font-variant-numeric: tabular-nums; }
+.stat span { font-size: 0.88rem; color: var(--muted); }
+nav.toc { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 22px; font-size: 0.9rem; }
+nav.toc a { color: var(--muted); text-decoration: none; border-bottom: 1px solid var(--line); }
+nav.toc a:hover, nav.toc a:focus-visible { color: var(--swati); border-color: var(--swati); }
+section { padding: 44px 0 8px; }
+.eyebrow { font: 500 0.78rem/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--swati); margin-bottom: 10px; }
+p { margin: 0 0 12px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 16px 0; }
+@media (max-width: 760px) { .pair { grid-template-columns: 1fr; } }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+.card .tag { font: 500 0.74rem/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 8px; display: block; }
+.plain .tag { color: var(--green); }
+.tech .tag { color: var(--muted); }
+.card p:last-child, .card ul:last-child { margin-bottom: 0; }
+ul { margin: 0 0 12px; padding-left: 20px; }
+li { margin: 3px 0; }
+code, .mono { font-family: var(--mono); font-size: 0.9em; }
+figure { margin: 18px 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+figcaption { font-size: 0.9rem; color: var(--muted); margin-top: 8px; }
+.scroll { overflow-x: auto; }
+svg.dia { display: block; width: 100%; height: auto; color: var(--ink); }
+canvas { display: block; width: 100%; height: auto; }
+.controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+button { font: 500 0.9rem var(--body); color: var(--surface); background: var(--swati); border: 0; border-radius: 7px; padding: 7px 14px; cursor: pointer; }
+button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--swati); outline-offset: 2px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.82rem; color: var(--muted); }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: 0.82rem; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--mono); font-size: 0.86rem; }
+tr.me td { background: var(--swati-soft); }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+@media (max-width: 760px) { .grid3, .grid2 { grid-template-columns: 1fr; } }
+.result b.big { font: 700 1.35rem/1.2 var(--display); color: var(--swati); display: block; margin: 2px 0 4px; font-variant-numeric: tabular-nums; }
+.note { border-left: 3px solid var(--amber); padding: 8px 14px; background: var(--surface); border-radius: 0 8px 8px 0; margin: 14px 0; }
+.qa dt { font-weight: 600; margin-top: 12px; }
+.qa dd { margin: 4px 0 0; color: var(--ink); }
+footer { padding: 36px 0 56px; color: var(--muted); font-size: 0.88rem; border-top: 1px solid var(--line); margin-top: 40px; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="eyebrow">CMSC818J project · Anirban</div>
+    <h1>Swati, end to end</h1>
+    <p class="lede">A barrier-free tensor-parallel All-Reduce for LLM decode on systolic-array accelerators. What problem it solves, the one idea it rests on, how it was built and tested, and how much it actually helps, each in plain words and in technical terms.</p>
+    <div class="stats">
+      <div class="stat"><b>≥1.5×</b><span>faster All-Reduce than the best prior design once a remote flag costs &gt;~300 ns (1.9–3.5× with H100 costs)</span></div>
+      <div class="stat"><b>up to 9–24%</b><span>faster tokens for Llama-8B (TP 8–16), up to 27% for 1B (upper bounds)</span></div>
+      <div class="stat"><b>≤1.5%</b><span>chip area added, from synthesized, tested RTL</span></div>
+      <div class="stat"><b>44 / 44</b><span>independent checks pass, model checked on real H100s</span></div>
+    </div>
+    <nav class="toc" aria-label="Sections">
+      <a href="#problem">1 Problem</a><a href="#idea">2 Idea</a><a href="#modes">3 Modes</a><a href="#hardware">4 Hardware</a>
+      <a href="#testing">5 How it was tested</a><a href="#results">6 Results</a><a href="#useful">7 How useful</a>
+      <a href="#questions">8 Hard questions</a><a href="#files">9 What's in the zip</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<!-- 1 PROBLEM -->
+<section id="problem">
+  <div class="eyebrow">1 · The problem</div>
+  <h2>Chips spend more time agreeing than adding</h2>
+  <div class="pair">
+    <div class="card plain"><span class="tag">In plain words</span>
+      <p>A big language model is too large and too slow for one chip, so it is split across 8 chips. Each chip computes <em>part</em> of every answer. After almost every step, the 8 partial answers must be added together and shared, so all chips hold the same total before they can continue.</p>
+      <p>The adding is trivial. The slow part is <strong>coordination</strong>: every chip has to confirm "my part is ready" and "I've read yours", like 8 people on a group project who can't start the next page until everyone has replied in the group chat.</p>
+    </div>
+    <div class="card tech"><span class="tag">Technically</span>
+      <p>Megatron-style tensor parallelism splits the row-parallel layers (<span class="mono">o_proj</span>, <span class="mono">down_proj</span>) across N chips. Each produces a partial <span class="mono">[batch × hidden]</span> output that needs an <strong>All-Reduce</strong>: 2 per layer, 64 per token for Llama-8B.</p>
+      <p>At decode, payloads are tiny (8–32 KB), so the All-Reduce is latency-bound. Barriers before and after it (flag writes, polling, memory staging) take <strong>32–62%</strong> of its latency on 8×H200 (SiFAR's measurements). On Zaratan's H100s, observing one flag written by another GPU measured about <strong>2 µs</strong>.</p>
+    </div>
+  </div>
+
+  <figure>
+    <div class="controls">
+      <button id="playA" type="button">Play timeline</button>
+      <button id="resetA" type="button" class="ghost">Reset</button>
+      <div class="legend">
+        <span><i style="background:var(--gemm)"></i>GEMM (matrix multiply)</span>
+        <span><i style="background:var(--base)"></i>Waiting / flags</span>
+        <span><i style="background:var(--amber)"></i>Data transfer</span>
+        <span><i style="background:var(--green)"></i>Memory + add</span>
+        <span><i style="background:var(--swati)"></i>Swati tile pushes</span>
+      </div>
+    </div>
+    <canvas id="animA" width="960" height="410" role="img" aria-label="Animated timeline of 4 chips. With barriers, early chips wait for the slowest chip, exchange flags, then transfer and add. With Swati, tiles are sent during the GEMM and the result is ready shortly after the slowest chip finishes."></canvas>
+    <figcaption>Four chips finish their GEMM at slightly different times. <strong>Top:</strong> a barrier-based All-Reduce starts only after every chip is done, then pays for flags, transfer and memory. <strong>Bottom:</strong> Swati sends each tile the moment it's finished, during the GEMM, so almost nothing is left to do at the end. Illustrative timings, shaped like the simulated 8 KB case on the calibrated platform.</figcaption>
+  </figure>
+</section>
+
+<!-- 2 IDEA -->
+<section id="idea">
+  <div class="eyebrow">2 · The idea</div>
+  <h2>Arrival order tells you what arrived</h2>
+  <div class="pair">
+    <div class="card plain"><span class="tag">In plain words</span>
+      <p>Picture a conveyor belt that always delivers boxes in the same order: box 0, then 1, then 2. If you know that, you don't need a label on each box, or a phone call saying "box 5 is ready". The fifth box to arrive <em>is</em> box 5.</p>
+      <p>The chips Swati targets (TPU-style "systolic arrays") work exactly like that belt: their results always come out in the same fixed order. So a receiving chip just counts arrivals and adds each piece straight into the right place. No labels, no calls, no waiting.</p>
+    </div>
+    <div class="card tech"><span class="tag">Technically</span>
+      <p>A weight-stationary R×C systolic array emits C-wide output tiles in a fixed order; tile <span class="mono">k</span> is final at cycle <span class="mono">(k+1)·F·(2R+C+M−2)−1</span>, F = ⌈K/R⌉ (matches SCALE-Sim exactly). Every chip in a TP group runs the same shape, so all emit tiles in the same order.</p>
+      <p>With in-order links, tile id = per-sender arrival count. Each arriving tile is reduced <strong>on arrival</strong> into accumulator slot k. That removes the per-tile flag, the poll and the memory round trip. Correctness rests on <em>order</em>, not timing, so skew and jitter are fine.</p>
+    </div>
+  </div>
+
+  <figure>
+    <div class="controls">
+      <button id="playB" type="button">Play</button>
+      <button id="resetB" type="button" class="ghost">Reset</button>
+    </div>
+    <canvas id="animB" width="960" height="400" role="img" aria-label="Animation of tiles moving from Chip A to Chip B. With flags, each tile is written to memory, a flag is sent, Chip B polls and reads it, then adds. With Swati, Chip B counts arrivals and adds each tile directly into its slot."></canvas>
+    <figcaption><strong>Top:</strong> how today's best overlapped designs (FLUX, TileLink, T3-style) do it. Each tile lands in memory, a ready-flag follows, and the receiver polls the flag and reads the tile back before adding. <strong>Bottom:</strong> Swati. The receiver's counter says which tile arrived, and it goes straight into its accumulator slot.</figcaption>
+  </figure>
+</section>
+
+<!-- 3 MODES -->
+<section id="modes">
+  <div class="eyebrow">3 · The modes</div>
+  <h2>Three ways to move the tiles, picked automatically</h2>
+  <p class="col">The arrival-order trick works with different sending patterns. Each one trades data volume against the number of hops. A <strong>hybrid</strong> picks the best one before each All-Reduce, using numbers known ahead of time (payload size, chip count, link speed, GEMM shape).</p>
+  <figure>
+    <div class="scroll">
+    <svg class="dia" viewBox="0 0 960 300" role="img" aria-label="Three diagrams. Direct: every chip sends every tile to every other chip, one hop. Two-hop: tiles go to an owner chip which sums them and sends the result to everyone. Dimension-wise: on a cube-shaped torus, chips combine with their X, then Y, then Z neighbour.">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+        <marker id="arv" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--swati)"/></marker></defs>
+      <!-- Direct -->
+      <text x="150" y="24" text-anchor="middle" font-family="Archivo, sans-serif" font-weight="700" font-size="15" fill="currentColor">Direct</text>
+      <g font-family="IBM Plex Mono, monospace" font-size="12" fill="currentColor">
+        <circle cx="90" cy="90" r="20" fill="var(--swati-soft)" stroke="var(--swati)" stroke-width="2"/><text x="90" y="94" text-anchor="middle">0</text>
+        <circle cx="210" cy="90" r="20" fill="none" stroke="currentColor"/><text x="210" y="94" text-anchor="middle">1</text>
+        <circle cx="90" cy="200" r="20" fill="none" stroke="currentColor"/><text x="90" y="204" text-anchor="middle">2</text>
+        <circle cx="210" cy="200" r="20" fill="none" stroke="currentColor"/><text x="210" y="204" text-anchor="middle">3</text>
+      </g>
+      <g stroke="var(--swati)" stroke-width="2" marker-end="url(#arv)">
+        <line x1="112" y1="90" x2="186" y2="90"/><line x1="90" y1="112" x2="90" y2="176"/><line x1="106" y1="106" x2="193" y2="183"/>
+      </g>
+      <text x="150" y="252" text-anchor="middle" font-size="12.5" fill="currentColor">Each tile → all N−1 peers</text>
+      <text x="150" y="270" text-anchor="middle" font-size="12.5" fill="var(--muted)">1 hop · (N−1)× traffic · 2 banks</text>
+
+      <!-- Two-hop -->
+      <text x="480" y="24" text-anchor="middle" font-family="Archivo, sans-serif" font-weight="700" font-size="15" fill="currentColor">Two-hop</text>
+      <g font-family="IBM Plex Mono, monospace" font-size="12" fill="currentColor">
+        <circle cx="420" cy="90" r="20" fill="none" stroke="currentColor"/><text x="420" y="94" text-anchor="middle">0</text>
+        <circle cx="540" cy="90" r="20" fill="none" stroke="currentColor"/><text x="540" y="94" text-anchor="middle">1</text>
+        <circle cx="420" cy="200" r="20" fill="none" stroke="currentColor"/><text x="420" y="204" text-anchor="middle">2</text>
+        <circle cx="540" cy="200" r="20" fill="var(--swati-soft)" stroke="var(--swati)" stroke-width="2"/><text x="540" y="204" text-anchor="middle">3</text>
+      </g>
+      <g stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)">
+        <line x1="436" y1="104" x2="522" y2="186"/><line x1="540" y1="112" x2="540" y2="176"/><line x1="442" y1="200" x2="516" y2="200"/>
+      </g>
+      <g stroke="var(--swati)" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arv)">
+        <path d="M552,182 Q600,140 556,108" fill="none"/><path d="M520,214 Q470,250 432,218" fill="none"/><path d="M524,190 Q470,150 437,106" fill="none"/>
+      </g>
+      <text x="480" y="252" text-anchor="middle" font-size="12.5" fill="currentColor">Tile k → owner (k mod N), owner → all</text>
+      <text x="480" y="270" text-anchor="middle" font-size="12.5" fill="var(--muted)">2 hops · ~2× traffic · 1 bank</text>
+
+      <!-- Dimension-wise -->
+      <text x="810" y="24" text-anchor="middle" font-family="Archivo, sans-serif" font-weight="700" font-size="15" fill="currentColor">Dimension-wise (torus)</text>
+      <g stroke="currentColor" stroke-width="1" fill="none" opacity="0.55">
+        <rect x="740" y="110" width="100" height="100"/><rect x="780" y="70" width="100" height="100"/>
+        <line x1="740" y1="110" x2="780" y2="70"/><line x1="840" y1="110" x2="880" y2="70"/><line x1="740" y1="210" x2="780" y2="170"/><line x1="840" y1="210" x2="880" y2="170"/>
+      </g>
+      <g stroke-width="3" marker-end="url(#arv)" stroke="var(--swati)">
+        <line x1="742" y1="210" x2="832" y2="210"/>
+      </g>
+      <g stroke-width="3" marker-end="url(#arv)" stroke="var(--swati)" opacity="0.75"><line x1="840" y1="208" x2="840" y2="120"/></g>
+      <g stroke-width="3" marker-end="url(#arv)" stroke="var(--swati)" opacity="0.5"><line x1="842" y1="108" x2="874" y2="76"/></g>
+      <g font-family="IBM Plex Mono, monospace" font-size="12" fill="currentColor">
+        <text x="790" y="228" text-anchor="middle">X</text><text x="852" y="165">Y</text><text x="866" y="104">Z</text>
+      </g>
+      <circle cx="740" cy="210" r="6" fill="var(--swati)"/>
+      <text x="810" y="252" text-anchor="middle" font-size="12.5" fill="currentColor">Combine with X, then Y, then Z neighbour</text>
+      <text x="810" y="270" text-anchor="middle" font-size="12.5" fill="var(--muted)">log₂N neighbour hops · 1 bank + rx buffer</text>
+    </svg>
+    </div>
+    <figcaption>Direct is fastest when links have spare bandwidth; two-hop wins when bandwidth is scarce (large batches, slow links); dimension-wise fits TPU-style tori, where only neighbours are wired together. In every mode the receiver identifies tiles purely by arrival order.</figcaption>
+  </figure>
+</section>
+
+<!-- 4 HARDWARE -->
+<section id="hardware">
+  <div class="eyebrow">4 · The hardware</div>
+  <h2>A small engine at the array's output</h2>
+  <div class="pair">
+    <div class="card plain"><span class="tag">In plain words</span>
+      <p>Swati adds a small box next to each chip's math engine: some counters that keep track of "which piece comes next from whom", a small scratch memory to hold running totals, and 64 adders. It's about <strong>1.5% of the chip area</strong> spent on the math engines, mostly the scratch memory.</p>
+    </div>
+    <div class="card tech"><span class="tag">Technically</span>
+      <ul>
+        <li>Per-(sender, step) arrival counters give tile id plus round bit; a per-(bank, slot) contribution counter fires when all N contributions (N−1 peers <em>and</em> the local tile) are in.</li>
+        <li>64 BF16→FP32 adder lanes (192 GB/s) and FP32 accumulator SRAM in 4 sub-banks with 512-bit ports.</li>
+        <li>Verilog synthesized with Yosys on Nangate45; SRAM sized with CACTI 7 (45 nm).</li>
+      </ul>
+    </div>
+  </div>
+  <figure>
+    <div class="scroll">
+    <svg class="dia" viewBox="0 0 960 250" role="img" aria-label="Block diagram: the systolic array emits tiles to the Swati engine, which has a tile sequencer, per-link arrival counters, contribution counters, adder lanes and accumulator banks. Tiles go out to peer links; tiles from peers come in through the counters into the adders and banks. Finished tiles go to the next layer.">
+      <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+      <g font-family="IBM Plex Sans, sans-serif" font-size="12.5" fill="currentColor">
+        <rect x="20" y="70" width="150" height="100" rx="8" fill="none" stroke="currentColor"/>
+        <text x="95" y="112" text-anchor="middle" font-weight="600">Systolic array</text>
+        <text x="95" y="130" text-anchor="middle" fill="var(--muted)">4 × 128×128</text>
+        <rect x="250" y="20" width="460" height="210" rx="10" fill="var(--swati-soft)" stroke="var(--swati)" stroke-width="2"/>
+        <text x="480" y="42" text-anchor="middle" font-weight="700" fill="var(--swati)">Swati engine (≤1.5% of array area)</text>
+        <rect x="270" y="60" width="130" height="50" rx="6" fill="var(--surface)" stroke="currentColor"/>
+        <text x="335" y="82" text-anchor="middle">Tile sequencer</text><text x="335" y="98" text-anchor="middle" fill="var(--muted)" font-size="11">"next out = k"</text>
+        <rect x="270" y="150" width="130" height="60" rx="6" fill="var(--surface)" stroke="currentColor"/>
+        <text x="335" y="172" text-anchor="middle">Arrival counters</text><text x="335" y="188" text-anchor="middle" fill="var(--muted)" font-size="11">per sender → tile id</text>
+        <rect x="430" y="150" width="120" height="60" rx="6" fill="var(--surface)" stroke="currentColor"/>
+        <text x="490" y="172" text-anchor="middle">64 adder lanes</text><text x="490" y="188" text-anchor="middle" fill="var(--muted)" font-size="11">BF16 → FP32</text>
+        <rect x="575" y="60" width="120" height="150" rx="6" fill="var(--surface)" stroke="currentColor"/>
+        <text x="635" y="90" text-anchor="middle">Accumulator</text><text x="635" y="106" text-anchor="middle">banks</text>
+        <rect x="590" y="120" width="90" height="16" fill="none" stroke="var(--swati)"/><rect x="590" y="140" width="90" height="16" fill="none" stroke="var(--swati)"/>
+        <text x="635" y="132" text-anchor="middle" font-size="10" fill="var(--muted)">bank 0</text><text x="635" y="152" text-anchor="middle" font-size="10" fill="var(--muted)">bank 1</text>
+        <text x="635" y="186" text-anchor="middle" fill="var(--muted)" font-size="11">slot k ← tile k</text>
+        <rect x="790" y="40" width="150" height="60" rx="8" fill="none" stroke="currentColor"/>
+        <text x="865" y="66" text-anchor="middle" font-weight="600">Links to peers</text><text x="865" y="84" text-anchor="middle" fill="var(--muted)" font-size="11">in-order delivery</text>
+        <rect x="790" y="150" width="150" height="60" rx="8" fill="none" stroke="currentColor"/>
+        <text x="865" y="176" text-anchor="middle" font-weight="600">Next layer</text><text x="865" y="194" text-anchor="middle" fill="var(--muted)" font-size="11">reduced output</text>
+      </g>
+      <g stroke="currentColor" stroke-width="1.5" fill="none" marker-end="url(#a2)" font-size="11">
+        <line x1="170" y1="100" x2="266" y2="85"/>
+        <polyline points="400,72 470,50 740,50 786,62"/>
+        <polyline points="800,100 770,222 335,222 335,214"/>
+        <line x1="400" y1="180" x2="426" y2="180"/>
+        <line x1="550" y1="180" x2="571" y2="180"/>
+        <path d="M400,95 C470,110 520,110 571,100"/>
+        <line x1="695" y1="185" x2="786" y2="182"/>
+      </g>
+      <g font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--muted)">
+        <text x="190" y="82">tile k</text><text x="560" y="46">push tile k</text><text x="560" y="218">tiles from peers</text><text x="600" y="116" text-anchor="end"></text>
+        <text x="455" y="104">own tile</text><text x="705" y="176">done</text><text x="600" y="134"></text>
+      </g>
+    </svg>
+    </div>
+    <figcaption>Outgoing: each finished tile is pushed to the peers (or the owner). Incoming: the arrival counter names the tile, the adders add it into slot k, and when all N contributions are in, the finished tile goes to the next layer. Two banks let one All-Reduce finish while the next starts.</figcaption>
+  </figure>
+  <table>
+    <thead><tr><th>Mode</th><th class="num">On-chip memory</th><th class="num">Area (45 nm)</th><th class="num">% of four 128×128 arrays</th></tr></thead>
+    <tbody>
+      <tr><td>Two-hop</td><td class="num">8 KB</td><td class="num">0.52 mm²</td><td class="num">0.43%</td></tr>
+      <tr><td>Direct</td><td class="num">128 KB</td><td class="num">1.25 mm²</td><td class="num">1.03%</td></tr>
+      <tr><td>Dimension-wise</td><td class="num">96 KB</td><td class="num">1.43 mm²</td><td class="num">1.18%</td></tr>
+      <tr class="me"><td>Hybrid on torus (all modes)</td><td class="num">160 KB</td><td class="num">1.82 mm²</td><td class="num">1.50%</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- 5 TESTING -->
+<section id="testing">
+  <div class="eyebrow">5 · How it was built and tested</div>
+  <h2>From one array's timing to real H100s</h2>
+  <p class="col">Swati is evaluated in simulation, grounded at every step in something external: a cycle-accurate simulator, published measurements, synthesized hardware, and measurements on real H100 GPUs.</p>
+  <figure>
+    <div class="scroll">
+    <svg class="dia" viewBox="0 0 960 290" role="img" aria-label="Pipeline: SCALE-Sim gives tile order and timing; a roofline sets GEMM length; the discrete-event simulator runs Swati and 7 baselines on a platform calibrated to SiFAR and H100 measurements; experiments 1 to 7 produce results; RTL with Yosys, CACTI and iverilog gives hardware cost; 44 checks verify everything; the Zaratan H100 run tested the model on real hardware and joined the calibration.">
+      <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+      <g font-family="IBM Plex Sans, sans-serif" font-size="12" fill="currentColor">
+        <g><rect x="10" y="30" width="150" height="62" rx="7" fill="var(--surface)" stroke="currentColor"/><text x="85" y="56" text-anchor="middle" font-weight="600">SCALE-Sim</text><text x="85" y="74" text-anchor="middle" fill="var(--muted)" font-size="11">tile order + cycles</text></g>
+        <g><rect x="10" y="130" width="150" height="62" rx="7" fill="var(--surface)" stroke="currentColor"/><text x="85" y="156" text-anchor="middle" font-weight="600">SiFAR H200 + H100 data</text><text x="85" y="174" text-anchor="middle" fill="var(--muted)" font-size="11">8 published + 20 + 1 measured</text></g>
+        <g><rect x="215" y="30" width="170" height="62" rx="7" fill="var(--surface)" stroke="currentColor"/><text x="300" y="56" text-anchor="middle" font-weight="600">Tile schedule</text><text x="300" y="74" text-anchor="middle" fill="var(--muted)" font-size="11">order × HBM roofline</text></g>
+        <g><rect x="215" y="130" width="170" height="62" rx="7" fill="var(--surface)" stroke="currentColor"/><text x="300" y="156" text-anchor="middle" font-weight="600">Calibration</text><text x="300" y="174" text-anchor="middle" fill="var(--muted)" font-size="11">5 constants, 19.5% RMS</text></g>
+        <g><rect x="440" y="70" width="190" height="90" rx="9" fill="var(--swati-soft)" stroke="var(--swati)" stroke-width="2"/><text x="535" y="98" text-anchor="middle" font-weight="700">Event simulator</text><text x="535" y="118" text-anchor="middle" fill="var(--muted)" font-size="11">Swati + 7 baselines</text><text x="535" y="136" text-anchor="middle" fill="var(--muted)" font-size="11">mesh and torus links</text></g>
+        <g><rect x="690" y="20" width="260" height="56" rx="7" fill="var(--surface)" stroke="currentColor"/><text x="820" y="44" text-anchor="middle" font-weight="600">Experiments 1–7 + extras</text><text x="820" y="62" text-anchor="middle" fill="var(--muted)" font-size="11">breakdown, scaling, skew, sweeps, tokens…</text></g>
+        <g><rect x="690" y="96" width="260" height="56" rx="7" fill="var(--surface)" stroke="currentColor"/><text x="820" y="120" text-anchor="middle" font-weight="600">Correctness with real data</text><text x="820" y="138" text-anchor="middle" fill="var(--muted)" font-size="11">327,680 tiles, 10 µs jitter, 0 errors</text></g>
+        <g><rect x="440" y="215" width="190" height="62" rx="7" fill="var(--surface)" stroke="currentColor"/><text x="535" y="240" text-anchor="middle" font-weight="600">RTL + area</text><text x="535" y="258" text-anchor="middle" fill="var(--muted)" font-size="11">Yosys · CACTI · iverilog</text></g>
+        <g><rect x="690" y="172" width="260" height="50" rx="7" fill="var(--surface)" stroke="var(--green)" stroke-width="2"/><text x="820" y="194" text-anchor="middle" font-weight="600">verify_all.py: 44 checks</text><text x="820" y="211" text-anchor="middle" fill="var(--muted)" font-size="11">independent of the experiment code</text></g>
+        <g><rect x="690" y="236" width="260" height="46" rx="7" fill="none" stroke="var(--green)" stroke-width="2"/><text x="820" y="256" text-anchor="middle" font-weight="600">Zaratan: H100 done, A100 queued</text><text x="820" y="272" text-anchor="middle" fill="var(--muted)" font-size="11">tested, then fed back into calibration</text></g>
+      </g>
+      <g stroke="currentColor" stroke-width="1.4" fill="none" marker-end="url(#a3)">
+        <line x1="160" y1="61" x2="211" y2="61"/><line x1="160" y1="161" x2="211" y2="161"/>
+        <path d="M385,61 C410,61 415,95 436,100"/><path d="M385,161 C410,161 415,135 436,130"/>
+        <path d="M630,100 C660,90 665,50 686,48"/><path d="M630,125 L686,124"/>
+        <path d="M535,215 L535,164"/><path d="M630,246 C660,246 665,205 686,200"/>
+        <line x1="820" y1="152" x2="820" y2="168"/>
+      </g>
+    </svg>
+    </div>
+    <figcaption>Every box is a script in the zip. The H100 run first tested the model out of sample (it failed above 32 KB), then joined the calibration; the A100 run stays out of every fit as a fresh test.</figcaption>
+  </figure>
+
+  <div class="grid3">
+    <div class="card"><h3>SCALE-Sim</h3><p>A cycle-accurate simulator of systolic arrays. It gives the exact order and cycle in which each output tile is finished. Swati's timing formula matches it exactly on 4 shapes.</p></div>
+    <div class="card"><h3>Event simulator</h3><p>Written for this project. Models every chip, link and message: serialization, latency, in-order delivery, memory staging, flags and adds. All designs share the same platform numbers.</p></div>
+    <div class="card"><h3>Calibration</h3><p>Five platform constants fitted jointly to SiFAR's 8 published H200 numbers, 20 H100 All-Reduce timings and the measured H100 flag latency (29 targets). Bandwidth comes out at 106 GB/s: the effective rate of 8–128 KB collectives, well below NVLink's peak. SiFAR alone (all at 8 KB) had set bandwidth 7× too low; the H100 run exposed it, and everything was rerun.</p></div>
+    <div class="card"><h3>Seven baselines</h3><p>Oneshot, twoshot, SiFAR, recursive doubling, LL128 flag-in-data, RoCC/T3 ring, and the strongest: <strong>fused tile push + flags</strong> (FLUX/TileLink style), built from Swati's own code, so the only difference is the flag.</p></div>
+    <div class="card"><h3>Hardware</h3><p>Verilog for the adder lane, a reference MAC and the controller. Synthesized (Yosys, Nangate45), memory sized with CACTI, and tested with iverilog: 2,000 adds within 1 ulp, the controller cycle by cycle.</p></div>
+    <div class="card"><h3>Verification</h3><p>One command reruns 44 checks: source numbers, hand formulas, recomputed result rows, identities between experiments, and the RTL tests. These checks caught real mistakes along the way, all fixed and listed in the README.</p></div>
+  </div>
+</section>
+
+<!-- 6 RESULTS -->
+<section id="results">
+  <div class="eyebrow">6 · Results</div>
+  <h2>What the experiments show</h2>
+
+  <figure>
+    <h3>Exp 1: one All-Reduce, every design (8 KB, TP=8, calibrated platform)</h3>
+    <svg id="chart1" class="dia" viewBox="0 0 960 330" role="img" aria-label="Bar chart of exposed All-Reduce latency in microseconds: RoCC/T3 ring 9.81, twoshot 6.29, recursive doubling 4.90, oneshot 4.24, SiFAR 2.73, LL128 push 2.09, fused tile push plus flags 1.53, Swati 0.44, ideal bound 0.37."></svg>
+    <figcaption>Exposed latency = time from the last chip finishing its GEMM until every chip holds the sum. Swati sits 0.07 µs above the ideal bound (one link hop of the last tile). The strongest baseline is the fused tile push with flags.</figcaption>
+  </figure>
+
+  <div class="grid2">
+    <figure>
+      <h3>Ablation: where the speedup comes from</h3>
+      <svg id="chart2" class="dia" viewBox="0 0 470 300" role="img" aria-label="Waterfall of latency in microseconds as Swati's ingredients are added, 8 KB on the calibrated platform: post-GEMM push with flags 2.12, plus overlap 1.53, minus flag poll 0.76, minus memory 0.46, minus flag bytes 0.44."></svg>
+      <figcaption>Overlap gives 1.4–1.9× and removing the flag poll 1.6–2.0× (each is the largest step in two of the four cases); removing the memory round trip gives 1.4–1.7× and dropping the flag bytes 1.03–1.12×. Together, the three steps only Swati takes give 2.4–3.5× on top of overlap.</figcaption>
+    </figure>
+    <figure>
+      <h3>Exp 3: speedup as batch grows (Llama-8B, TP=8)</h3>
+      <svg id="chart3" class="dia" viewBox="0 0 470 300" role="img" aria-label="Line chart of Swati hybrid speedup over the best baseline versus batch size. Calibrated platform: 3.49, 3.15, 2.70, 2.19, 2.60, 2.39. Low bandwidth 20 GB/s: 2.60, 2.73, 2.41, 1.79, 1.30, 1.15."></svg>
+      <figcaption>Swati always wins: 1.9–3.5× on the calibrated platform. The gain shrinks only when bandwidth is scarce at large batches, where everyone becomes bandwidth-bound.</figcaption>
+    </figure>
+  </div>
+
+  <div class="grid3">
+    <div class="card result"><h3>Exp 2 · TP scaling</h3><b class="big">0.38–0.44 µs</b><p>The hybrid stays nearly flat from TP=2 to 8 on the calibrated platform, while every baseline grows with chip count.</p></div>
+    <div class="card result"><h3>Exp 4 · Skew</h3><b class="big">2.3–3.5× at p99</b><p>With chips up to 5 µs out of step (400 trials per setting), Swati's tail latency beats every baseline in all 40 settings. SiFAR's speculation suffers most.</p></div>
+    <div class="card result"><h3>Exp 5 · Sensitivity</h3><b class="big">never below 1.22×</b><p>Each calibrated constant was swept 1–2 orders of magnitude. The gain shrinks toward 1× only when flags and memory staging both become free.</p></div>
+    <div class="card result"><h3>Exp 6 · Per token</h3><b class="big">3–20% faster</b><p>Llama-8B tokens, depending on link speed, topology and batch (TP=8); Llama-70B 2–7%.</p></div>
+    <div class="card result"><h3>Exp 7 · Area</h3><b class="big">0.43–1.50%</b><p>Of four 128×128 BF16 arrays, both at 45 nm, so the ratio carries to modern nodes even though absolute mm² would shrink. Memory dominates; the logic is 0.09 mm².</p></div>
+    <div class="card result"><h3>Torus (TPU-style)</h3><b class="big">1.05–3.51×</b><p>On a 2×2×2 torus, dimension-wise mode wins 40 of 48 cases; 1.16 µs vs an ideal of 1.14 µs.</p></div>
+  </div>
+
+  <figure>
+    <h3>The central result: how expensive must a flag be for Swati to matter?</h3>
+    <svg id="chart4" class="dia" viewBox="0 0 960 220" role="img" aria-label="Scale of flag-observe time in nanoseconds from 0 to 2200. With tiles landing in SRAM, Swati gains at least 1.25 times above about 93 to 165 nanoseconds and at least 1.5 times above about 203 to 310 nanoseconds. The fitted model value is 768 nanoseconds and the measured H100 value is about 1585 nanoseconds (one-way latency minus link time)."></svg>
+    <figcaption>With tiles landing in on-chip memory, Swati beats fused push + flags by ≥1.25× once observing a flag takes more than ~93–165 ns, and ≥1.5× above ~203–310 ns. On H100, one-way flag latency measured about 1.96 µs; minus the 371 ns link time, that is about 1.58 µs to observe a flag, far to the right. TPU-style hardware semaphores haven't been measured. With GPU-like memory staging (307 ns), Swati wins by ≥1.5× even if flags were free.</figcaption>
+  </figure>
+</section>
+
+<!-- 7 USEFUL -->
+<section id="useful">
+  <div class="eyebrow">7 · How useful it is</div>
+  <h2>Real, but for a specific kind of system</h2>
+  <div class="pair">
+    <div class="card plain"><span class="tag">In plain words</span>
+      <p>When an AI model "thinks" before answering, it produces thousands of words one at a time, and each word waits on this coordination step 64+ times. Swati makes each word up to 9–24% faster on a mid-size model (up to 27% on a small one): about <strong>0.7–2.7 seconds saved on a 10,000-word reasoning answer</strong>, or <strong>1.1–1.8× more users</strong> served at the same speed.</p>
+      <p>It barely helps giant models (the coordination is a tiny share of their time) or chips where checking a "ready" flag is already almost free.</p>
+    </div>
+    <div class="card tech"><span class="tag">Technically</span>
+      <ul>
+        <li>Gain tracks the All-Reduce's share of token time: −21/−16/−8.8/−2.7/−0.8% for Llama 1B/3B/8B/70B/405B (TP=8, calibrated); −27/−23/−13/−4.1/−0.8% at 20 GB/s.</li>
+        <li>It grows with TP: Llama-8B 2% at TP=2 → 16–24% at TP=16, so higher TP degrees become worthwhile.</li>
+        <li>Energy per All-Reduce: −8–26% (SRAM landing) to −47–82% (HBM landing); flags add 25% wire bytes at 8 KB.</li>
+        <li>Not for prefill, training, large batches, or chips with near-free semaphores (gain ~1.03–1.5×).</li>
+      </ul>
+    </div>
+  </div>
+  <figure>
+    <h3>Token-latency reduction by model size (TP=8, batch 1, context 4K)</h3>
+    <svg id="chart5" class="dia" viewBox="0 0 960 260" role="img" aria-label="Grouped bars of token latency reduction percent. 20 GB/s: 1B 27.4, 3B 22.7, 8B 12.6, 70B 4.1, 405B 0.8. Calibrated 106 GB/s: 1B 21.1, 3B 15.5, 8B 8.8, 70B 2.7, 405B 0.8."></svg>
+    <figcaption>Upper bounds: the token model counts weight and KV-cache streaming plus the All-Reduces, but no other per-layer work.</figcaption>
+  </figure>
+
+  <h3 style="margin-top:20px">Where it sits among prior work</h3>
+  <div class="scroll">
+  <table>
+    <thead><tr><th>Design</th><th>Overlaps with GEMM</th><th>How the receiver knows a tile is ready</th><th>Needs</th></tr></thead>
+    <tbody>
+      <tr><td>NCCL / vLLM oneshot, twoshot</td><td>No</td><td>Barriers + flags in memory</td><td>—</td></tr>
+      <tr><td>SiFAR (2026)</td><td>No</td><td>Speculate, then validate</td><td>NVSwitch for its best mode</td></tr>
+      <tr><td>FLUX, TileLink, T3, Wang et al.</td><td>Yes</td><td>Per-tile flag / semaphore + memory read</td><td>—</td></tr>
+      <tr><td>CAIS (HPCA '26)</td><td>Yes</td><td>Merge tables inside the switch</td><td>Special switch</td></tr>
+      <tr><td>Groq TSP (ISCA '22)</td><td>Yes</td><td>Compile-time schedule, no runtime signal</td><td>Lock-step global clock</td></tr>
+      <tr class="me"><td><strong>Swati</strong></td><td>Yes, per tile</td><td>Arrival order + fixed systolic tile order</td><td>In-order links only</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="col" style="margin-top:12px">Overlap isn't new, and neither is "barrier-free" (Groq gets there through lock-step timing). Swati's contribution is <strong>order determinism without time determinism</strong>: tile identity comes from arrival order alone, so it needs no flags, no switch and no global clock, and it tolerates skew.</p>
+</section>
+
+<!-- 8 QUESTIONS -->
+<section id="questions">
+  <div class="eyebrow">8 · Hard questions, short answers</div>
+  <h2>What you'll be asked</h2>
+  <dl class="qa col">
+    <dt>"It's all simulation, calibrated on GPUs."</dt>
+    <dd>We tested it on real H100s. The original model, fitted only to SiFAR's 8 KB numbers, predicted small messages within about 25% but missed large ones badly, because one payload size couldn't pin down bandwidth. We recalibrated on SiFAR plus 20 H100 measurements (all now within ±22%) and reran everything; an A100 run is held out as a fresh test. Flag latency was measured directly: about 2 µs.</dd>
+    <dt>"TPUs already have cheap hardware semaphores."</dt>
+    <dd>That is the main open question: the 1.9–3.5× uses GPU flag costs, and no published number gives a TPU semaphore wait at this level. TPU receive semaphores are incremented by the arriving DMA, which is cheap but counts per transfer, not per tile. So the claim is the break-even: ≥1.5× whenever observing a remote flag costs more than ~200–300 ns. If it is far cheaper, the gain shrinks to ~1.03–1.5×. What remains: 25% fewer wire bytes at 8 KB, no landing buffer, 8–26% less energy, and a simpler contract.</dd>
+    <dt>"What if links reorder packets?"</dt>
+    <dd>TPU links are point-to-point, and Meta's MTIA 300 network guarantees in-order delivery even with packet spraying. If a link could reorder, a few-bit sequence number per tile fixes it, still without any polling.</dd>
+    <dt>"Isn't this just FLUX or TileLink?"</dt>
+    <dd>Those overlap the same way but still flag every tile. The strongest baseline <em>is</em> that design, built from the same code; the ablation shows the flag poll is the largest cost Swati removes.</dd>
+    <dt>"What about chips out of step?"</dt>
+    <dd>Exp 4: up to 5 µs of skew, 400 trials per setting, Swati's p99 is best in all 40 settings. Correctness tests used 10 µs of link jitter with zero errors.</dd>
+    <dt>"Why two banks?"</dt>
+    <dd>In direct mode, a chip can start round r+1 while a slow peer still finishes round r. Two banks hold both; three are never needed, because no chip can be two rounds ahead (the next layer needs this layer's result). One bank failed under jitter in the tests; two never did.</dd>
+  </dl>
+  <div class="note col">Be ready to explain these in your own words. Most of the code was written with an AI assistant, so read <span class="mono">swati/schemes.py</span> and the README end to end before Dec 18, and say how the code was built where the course policy asks.</div>
+</section>
+
+<!-- 9 FILES -->
+<section id="files">
+  <div class="eyebrow">9 · What's in the zip</div>
+  <h2>The project, file by file</h2>
+  <div class="scroll">
+  <table>
+    <thead><tr><th>Folder</th><th>What it holds</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">swati/</td><td>The simulator: workloads, tile timing, platform constants, event engine (mesh and torus), all schemes, calibration, functional checker</td></tr>
+      <tr><td class="mono">experiments/</td><td>Exp 1–3, torus, Exp 4 skew, Exp 5 sensitivity, Exp 6 per-token, ablation and break-even, usefulness, energy</td></tr>
+      <tr><td class="mono">hw/</td><td>Verilog (adder lane, MAC, controller), synthesis script, CACTI wrapper, area model, RTL tests</td></tr>
+      <tr><td class="mono">tools/</td><td>SCALE-Sim runner and validation, calibration, functional checks, audit, <strong>verify_all.py</strong>, Zaratan comparison</td></tr>
+      <tr><td class="mono">results/</td><td>Every CSV, figure and log the README quotes</td></tr>
+      <tr><td class="mono">zaratan/</td><td>Real-GPU job, setup, preflight, benchmarks (All-Reduce, flag latency, size sweep), guide, and the H100 results</td></tr>
+      <tr><td class="mono">README.md · RELATED_WORK.md</td><td>Method, all results, limitations, and positioning against 15+ papers</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="col" style="margin-top:12px">Rerun everything with <span class="mono">python3 tools/verify_all.py</span> (about 5 minutes, 44 checks).</p>
+</section>
+</main>
+
+<footer><div class="wrap">Numbers come from the project's result files (<span class="mono">results/*.csv</span>). Timelines in the two animations are illustrative, shaped like the simulated 8 KB case on the calibrated platform.</div></footer>
+
+<script>
+(function () {
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const C = () => ({ ink: css("--ink"), muted: css("--muted"), line: css("--line"), sw: css("--swati"), swSoft: css("--swati-soft"),
+    base: css("--base"), gemm: css("--gemm"), amber: css("--amber"), green: css("--green"), surface: css("--surface"),
+    mono: '12px "IBM Plex Mono", monospace', body: '13px "IBM Plex Sans", sans-serif', bold: '600 13px "IBM Plex Sans", sans-serif' });
+
+  function setup(canvas) {
+    const r = window.devicePixelRatio || 1, w = canvas.width, h = canvas.height;
+    if (!canvas.dataset.base) { canvas.dataset.base = w + "x" + h; }
+    const [bw, bh] = canvas.dataset.base.split("x").map(Number);
+    canvas.width = bw * r; canvas.height = bh * r;
+    const ctx = canvas.getContext("2d"); ctx.setTransform(r, 0, 0, r, 0, 0);
+    return { ctx, w: bw, h: bh };
+  }
+  function animate(draw, dur, btnPlay, btnReset) {
+    let start = null, raf = null, t = dur;
+    const loop = ts => { if (start === null) start = ts; t = Math.min(dur, (ts - start) / 1000); draw(t); if (t < dur) raf = requestAnimationFrame(loop); };
+    btnPlay.addEventListener("click", () => { cancelAnimationFrame(raf); start = null; if (reduce) { t = dur; draw(t); } else raf = requestAnimationFrame(loop); });
+    btnReset.addEventListener("click", () => { cancelAnimationFrame(raf); t = 0; draw(0); });
+    draw(dur);                                   // complete at rest: show the final frame
+    return () => draw(t);
+  }
+
+  /* ---------- Animation A: timeline ---------- */
+  const A = document.getElementById("animA");
+  const ge = [5.0, 5.3, 5.15, 5.6];             // GEMM end per chip (us), skewed
+  const last = Math.max(...ge);
+  function drawA(t) {
+    const { ctx, w, h } = setup(A), c = C();
+    ctx.clearRect(0, 0, w, h);
+    const x0 = 90, x1 = w - 30, T = 9.5, sx = v => x0 + (x1 - x0) * v / T;
+    const rowH = 22, gap = 8;
+    const panel = (y, title, fn) => {
+      ctx.font = c.bold; ctx.fillStyle = c.ink; ctx.fillText(title, 10, y - 10);
+      for (let i = 0; i < 4; i++) {
+        const yy = y + i * (rowH + gap);
+        ctx.font = c.mono; ctx.fillStyle = c.muted; ctx.fillText("chip " + i, 10, yy + 15);
+        ctx.fillStyle = c.line; ctx.fillRect(x0, yy, x1 - x0, rowH);
+        fn(ctx, c, i, yy, sx);
+      }
+    };
+    const seg = (ctx, a, b, yy, col) => { const e = Math.min(b, t); if (e > a) { ctx.fillStyle = col; ctx.fillRect(sx(a), yy, sx(e) - sx(a), rowH); } };
+    let doneB = 0, doneS = 0;
+    panel(40, "Barrier-based All-Reduce", (ctx, c, i, yy) => {
+      seg(ctx, 0, ge[i], yy, c.gemm);
+      const flagsEnd = last + 0.9;
+      seg(ctx, ge[i], flagsEnd, yy, c.base);
+      seg(ctx, flagsEnd, flagsEnd + 1.3, yy, c.amber);
+      seg(ctx, flagsEnd + 1.3, flagsEnd + 1.9, yy, c.green);
+      doneB = flagsEnd + 1.9;
+    });
+    panel(215, "Swati", (ctx, c, i, yy) => {
+      seg(ctx, 0, ge[i], yy, c.gemm);
+      const n = 8;
+      for (let k = 1; k <= n; k++) {                         // tile pushes during the GEMM
+        const tk = ge[i] * k / n;
+        if (t >= tk) { ctx.fillStyle = c.sw; ctx.fillRect(sx(tk) - 2, yy + 3, 4, rowH - 6); }
+      }
+      seg(ctx, ge[i], last + 0.44, yy, c.sw);
+      doneS = last + 0.44;
+    });
+    // time cursor + axis
+    ctx.strokeStyle = c.ink; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(sx(t), 24); ctx.lineTo(sx(t), h - 26); ctx.stroke();
+    ctx.font = c.mono; ctx.fillStyle = c.muted;
+    for (let v = 0; v <= 9; v++) { ctx.fillText(v + "", sx(v) - 3, h - 8); }
+    ctx.fillText("µs", x1 - 6, h - 8);
+    // last-GEMM marker
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = c.muted;
+    ctx.beginPath(); ctx.moveTo(sx(last), 28); ctx.lineTo(sx(last), h - 26); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = c.muted; ctx.fillText("slowest GEMM ends", sx(last) + 4, 22);
+    ctx.font = c.bold;
+    if (t >= doneB) { ctx.textAlign = "right"; ctx.fillStyle = c.base; ctx.fillText("done: +" + (doneB - last).toFixed(1) + " µs after slowest GEMM", sx(doneB), 186); ctx.textAlign = "left"; }
+    if (t >= doneS) { ctx.fillStyle = c.sw; ctx.fillText("done: +0.44 µs after slowest GEMM", sx(doneS) + 8, 348); }
+  }
+  // play 9.5 us of timeline in ~6 s: seconds x 1.6 = microseconds
+  const redrawA = animate(sec => drawA(sec * 1.6), 9.5 / 1.6, document.getElementById("playA"), document.getElementById("resetA"));
+
+  /* ---------- Animation B: tile identity ---------- */
+  const B = document.getElementById("animB");
+  const NT = 4, EMIT = 1.0;                       // tiles, seconds between tiles
+  function drawB(t) {
+    const { ctx, w, h } = setup(B), c = C();
+    ctx.clearRect(0, 0, w, h);
+    const lane = (y, title, swati) => {
+      ctx.font = c.bold; ctx.fillStyle = c.ink; ctx.fillText(title, 10, y - 14);
+      // chip A
+      ctx.strokeStyle = c.ink; ctx.lineWidth = 1; ctx.strokeRect(10, y, 110, 120);
+      ctx.font = c.body; ctx.fillStyle = c.ink; ctx.fillText("Chip A", 40, y + 18);
+      ctx.fillStyle = c.muted; ctx.font = c.mono; ctx.fillText("array out:", 18, y + 42);
+      // link
+      ctx.strokeStyle = c.line; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(120, y + 60); ctx.lineTo(swati ? 690 : 400, y + 60); ctx.stroke();
+      ctx.lineWidth = 1;
+      // chip B
+      ctx.strokeStyle = c.ink; ctx.strokeRect(690, y, 260, 120);
+      ctx.font = c.body; ctx.fillStyle = c.ink; ctx.fillText("Chip B", 700, y + 18);
+      // accumulator slots
+      for (let k = 0; k < NT; k++) {
+        ctx.strokeStyle = c.sw; ctx.strokeRect(790 + k * 38, y + 70, 32, 32);
+        ctx.font = c.mono; ctx.fillStyle = c.muted; ctx.fillText("" + k, 802 + k * 38, y + 116);
+      }
+      ctx.fillStyle = c.muted; ctx.fillText("accumulator slots", 790, y + 62);
+      if (!swati) {
+        ctx.strokeStyle = c.ink; ctx.strokeRect(400, y + 20, 190, 80);
+        ctx.font = c.body; ctx.fillStyle = c.ink; ctx.fillText("landing memory", 440, y + 38);
+        ctx.strokeStyle = c.line; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(590, y + 60); ctx.lineTo(690, y + 60); ctx.stroke(); ctx.lineWidth = 1;
+      } else {
+        ctx.font = c.mono; ctx.fillStyle = c.sw; ctx.fillText("arrival counter", 700, y + 40);
+      }
+    };
+    lane(40, "With a ready-flag per tile (fused push + flags)", false);
+    lane(240, "Swati: arrival order names the tile", true);
+    let filledF = 0, filledS = 0, count = 0;
+    for (let k = 0; k < NT; k++) {
+      const t0 = 0.4 + k * EMIT;
+      // ---- flags lane
+      {
+        const y = 40, trav = 0.6, land = t0 + trav, flag = land + 0.35, poll = flag + 0.9, read = poll + 0.4;
+        if (t >= t0 && t < land) { const p = (t - t0) / trav; box(ctx, c, 120 + p * 280, y + 48, k, c.base); }
+        else if (t >= land && t < read) {
+          box(ctx, c, 415 + k * 42, y + 48, k, c.base);
+          if (t >= flag) {                         // flag dot travelling / waiting
+            const fp = Math.min(1, (t - flag) / 0.35);
+            ctx.fillStyle = c.base; ctx.beginPath(); ctx.arc(590 + fp * 100, y + 30, 5, 0, 7); ctx.fill();
+          }
+          if (t >= poll - 0.9 && t < poll) {     // polling
+            const blink = Math.floor((t - flag) * 6) % 2 === 0;
+            if (blink) { ctx.font = c.bold; ctx.fillStyle = c.base; ctx.fillText("polling flag " + k + "…", 700, y + 40); }
+          }
+        } else if (t >= read) { filledF = Math.max(filledF, k + 1); }
+      }
+      // ---- Swati lane
+      {
+        const y = 240, trav = 0.9, arrive = t0 + trav;
+        if (t >= t0 && t < arrive) { const p = (t - t0) / trav; box(ctx, c, 120 + p * 570, y + 48, null, c.sw); }
+        if (t >= arrive) { filledS = Math.max(filledS, k + 1); count = Math.max(count, k + 1); }
+      }
+      // tiles waiting in chip A
+      if (t < t0) { box(ctx, c, 20 + (k % 4) * 24, 40 + 58, k, c.gemm, 18); box(ctx, c, 20 + (k % 4) * 24, 240 + 58, k, c.gemm, 18); }
+    }
+    for (let k = 0; k < filledF; k++) box(ctx, c, 794 + k * 38, 40 + 74, k, c.base, 24);
+    for (let k = 0; k < filledS; k++) box(ctx, c, 794 + k * 38, 240 + 74, k, c.sw, 24);
+    ctx.font = c.mono; ctx.fillStyle = c.sw; ctx.fillText("next = " + count, 830, 240 + 40);
+    ctx.font = c.body; ctx.fillStyle = c.muted;
+    ctx.fillText("Swati tiles carry no label: the counter says which one arrived.", 130, 240 + 140);
+    ctx.fillText("Each tile: write to memory → send flag → receiver polls → read back → add.", 130, 40 + 140);
+  }
+  function box(ctx, c, x, y, k, col, s = 24) {
+    ctx.fillStyle = col; ctx.fillRect(x, y, s, s);
+    if (k !== null && k !== undefined) { ctx.fillStyle = c.surface; ctx.font = c.mono; ctx.fillText("" + k, x + s / 2 - 4, y + s / 2 + 4); }
+  }
+  const redrawB = animate(drawB, 0.4 + (NT - 1) * EMIT + 2.4, document.getElementById("playB"), document.getElementById("resetB"));
+
+  /* ---------- Charts (SVG) ---------- */
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs, parent, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text !== undefined) e.textContent = text; parent.appendChild(e); return e; };
+
+  function hbars(id, data, max, unit) {
+    const s = document.getElementById(id); s.innerHTML = "";
+    const W = 960, left = 230, right = 70, top = 8, bh = 24, g = 10;
+    data.forEach((d, i) => {
+      const y = top + i * (bh + g), w = (W - left - right) * d[1] / max;
+      el("text", { x: left - 10, y: y + 16, "text-anchor": "end", "font-size": 13, fill: "currentColor", "font-family": "IBM Plex Sans, sans-serif", "font-weight": d[2] ? 700 : 400 }, s, d[0]);
+      el("rect", { x: left, y, width: Math.max(w, 1), height: bh, rx: 3, fill: d[2] || "var(--gemm)" }, s);
+      el("text", { x: left + w + 8, y: y + 16, "font-size": 12.5, fill: "currentColor", "font-family": "IBM Plex Mono, monospace" }, s, d[1].toFixed(2) + " " + unit);
+    });
+  }
+  hbars("chart1", [["RoCC/T3-style ring", 9.81], ["Twoshot", 6.29], ["Recursive doubling", 4.90], ["Oneshot", 4.24],
+    ["SiFAR-style", 2.73], ["LL128 flag-in-data push", 2.09], ["Fused tile push + flags", 1.53, "var(--base)"],
+    ["Swati hybrid", 0.44, "var(--swati)"], ["Ideal bound", 0.37, "var(--muted)"]], 10.5, "µs");
+
+  (function waterfall() {
+    const s = document.getElementById("chart2"); s.innerHTML = "";
+    const d = [["A post-GEMM\n+ flags", 2.124, "var(--gemm)"], ["B + overlap", 1.531, "var(--base)"], ["C − poll", 0.763, "var(--amber)"],
+      ["D − memory", 0.456, "var(--green)"], ["E − flag bytes\n(Swati)", 0.439, "var(--swati)"]];
+    const W = 470, H = 300, l = 44, b = 52, t = 30, max = 2.5, bw = 60, gap = (W - l - 10 - bw * 5) / 4;
+    const y = v => t + (H - t - b) * (1 - v / max);
+    [0, 0.5, 1.0, 1.5, 2.0, 2.5].forEach(v => { el("line", { x1: l, x2: W - 6, y1: y(v), y2: y(v), stroke: "var(--line)" }, s);
+      el("text", { x: l - 6, y: y(v) + 4, "text-anchor": "end", "font-size": 11, fill: "var(--muted)", "font-family": "IBM Plex Mono, monospace" }, s, v.toFixed(1)); });
+    d.forEach((r, i) => {
+      const x = l + 6 + i * (bw + gap);
+      el("rect", { x, y: y(r[1]), width: bw, height: y(0) - y(r[1]), rx: 3, fill: r[2] }, s);
+      el("text", { x: x + bw / 2, y: y(r[1]) - 6, "text-anchor": "middle", "font-size": 12, fill: "currentColor", "font-family": "IBM Plex Mono, monospace" }, s, r[1].toFixed(2));
+      r[0].split("\n").forEach((ln, j) => el("text", { x: x + bw / 2, y: H - b + 16 + j * 14, "text-anchor": "middle", "font-size": 11, fill: "currentColor", "font-family": "IBM Plex Sans, sans-serif" }, s, ln));
+    });
+    el("text", { x: 4, y: 12, "font-size": 11, fill: "var(--muted)", "font-family": "IBM Plex Sans, sans-serif" }, s, "µs (8 KB, calibrated)");
+  })();
+
+  (function lines() {
+    const s = document.getElementById("chart3"); s.innerHTML = "";
+    const xs = [1, 2, 4, 8, 12, 16], a = [3.49, 3.15, 2.70, 2.19, 2.60, 2.39], b = [2.60, 2.73, 2.41, 1.79, 1.30, 1.15];
+    const W = 470, H = 300, l = 40, r = 96, t = 14, bo = 40, max = 5;
+    const X = v => l + (W - l - r) * (v - 1) / 15, Y = v => t + (H - t - bo) * (1 - v / max);
+    [0, 1, 2, 3, 4, 5].forEach(v => { el("line", { x1: l, x2: W - r, y1: Y(v), y2: Y(v), stroke: v === 1 ? "var(--muted)" : "var(--line)", "stroke-dasharray": v === 1 ? "4 3" : "" }, s);
+      el("text", { x: l - 6, y: Y(v) + 4, "text-anchor": "end", "font-size": 11, fill: "var(--muted)", "font-family": "IBM Plex Mono, monospace" }, s, v + "×"); });
+    xs.forEach(v => el("text", { x: X(v), y: H - bo + 18, "text-anchor": "middle", "font-size": 11, fill: "var(--muted)", "font-family": "IBM Plex Mono, monospace" }, s, v));
+    el("text", { x: (W - r + l) / 2, y: H - 6, "text-anchor": "middle", "font-size": 11, fill: "var(--muted)", "font-family": "IBM Plex Sans, sans-serif" }, s, "batch size");
+    [[a, "var(--swati)", "calibrated"], [b, "var(--amber)", "20 GB/s"]].forEach(([ys, col, lab]) => {
+      el("polyline", { points: ys.map((v, i) => X(xs[i]) + "," + Y(v)).join(" "), fill: "none", stroke: col, "stroke-width": 2.5 }, s);
+      ys.forEach((v, i) => el("circle", { cx: X(xs[i]), cy: Y(v), r: 3.5, fill: col }, s));
+      el("text", { x: X(16) + 8, y: Y(ys[5]) + 4, "font-size": 12, fill: col, "font-family": "IBM Plex Sans, sans-serif", "font-weight": 600 }, s, lab + " " + ys[5] + "×");
+    });
+    el("text", { x: X(1) + 4, y: Y(1) - 5, "font-size": 10.5, fill: "var(--muted)", "font-family": "IBM Plex Sans, sans-serif" }, s, "break-even");
+  })();
+
+  (function breakeven() {
+    const s = document.getElementById("chart4"); s.innerHTML = "";
+    const W = 960, l = 40, r = 40, max = 2200, X = v => l + (W - l - r) * v / max, y = 110;
+    el("rect", { x: X(93), y: y - 34, width: X(165) - X(93), height: 22, fill: "var(--amber)", opacity: 0.35, rx: 3 }, s);
+    el("text", { x: X(165) + 8, y: y - 18, "font-size": 12.5, fill: "currentColor", "font-family": "IBM Plex Sans, sans-serif" }, s, "≥1.25× above ~93–165 ns");
+    el("rect", { x: X(203), y: y - 64, width: X(310) - X(203), height: 22, fill: "var(--swati)", opacity: 0.35, rx: 3 }, s);
+    el("text", { x: X(310) + 8, y: y - 48, "font-size": 12.5, fill: "currentColor", "font-family": "IBM Plex Sans, sans-serif" }, s, "≥1.5× above ~203–310 ns");
+    el("line", { x1: X(0), x2: X(max), y1: y, y2: y, stroke: "currentColor" }, s);
+    [0, 200, 400, 600, 800, 1000, 1200, 1400, 1600, 1800, 2000, 2200].forEach(v => {
+      el("line", { x1: X(v), x2: X(v), y1: y, y2: y + 6, stroke: "currentColor" }, s);
+      el("text", { x: X(v), y: y + 22, "text-anchor": "middle", "font-size": 11, fill: "var(--muted)", "font-family": "IBM Plex Mono, monospace" }, s, v);
+    });
+    el("text", { x: X(500), y: y + 44, "text-anchor": "middle", "font-size": 12, fill: "var(--muted)", "font-family": "IBM Plex Sans, sans-serif" }, s, "time to observe a flag written by another chip (ns)");
+    el("line", { x1: X(768), x2: X(768), y1: y - 70, y2: y, stroke: "var(--muted)", "stroke-width": 2 }, s);
+    el("text", { x: X(768), y: y - 76, "text-anchor": "middle", "font-size": 12.5, fill: "var(--muted)", "font-family": "IBM Plex Sans, sans-serif", "font-weight": 600 }, s, "model fit: 768 ns");
+    el("line", { x1: X(1585), x2: X(1585), y1: y - 70, y2: y, stroke: "var(--base)", "stroke-width": 2 }, s);
+    el("text", { x: X(1585), y: y - 76, "text-anchor": "middle", "font-size": 12.5, fill: "var(--base)", "font-family": "IBM Plex Sans, sans-serif", "font-weight": 600 }, s, "H100 measured: ~1,585 ns (one-way minus link)");
+    el("text", { x: X(20), y: y + 78, "font-size": 12.5, fill: "currentColor", "font-family": "IBM Plex Sans, sans-serif" }, s, "TPU-style hardware semaphore: not yet measured, likely near the left.");
+  })();
+
+  (function models() {
+    const s = document.getElementById("chart5"); s.innerHTML = "";
+    const names = ["Llama 1B", "Llama 3B", "Llama 8B", "Llama 70B", "Llama 405B"], a = [27.4, 22.7, 12.6, 4.1, 0.8], b = [21.1, 15.5, 8.8, 2.7, 0.8];
+    const W = 960, H = 260, l = 44, bo = 40, t = 26, max = 30, grp = (W - l - 20) / 5, bw = 46;
+    const Y = v => t + (H - t - bo) * (1 - v / max);
+    [0, 10, 20, 30].forEach(v => { el("line", { x1: l, x2: W - 10, y1: Y(v), y2: Y(v), stroke: "var(--line)" }, s);
+      el("text", { x: l - 6, y: Y(v) + 4, "text-anchor": "end", "font-size": 11, fill: "var(--muted)", "font-family": "IBM Plex Mono, monospace" }, s, v + "%"); });
+    names.forEach((n, i) => {
+      const cx = l + grp * i + grp / 2;
+      [[a[i], "var(--amber)", -bw - 3], [b[i], "var(--swati)", 3]].forEach(([v, col, off]) => {
+        el("rect", { x: cx + off, y: Y(v), width: bw, height: Y(0) - Y(v), rx: 3, fill: col }, s);
+        el("text", { x: cx + off + bw / 2, y: Y(v) - 5, "text-anchor": "middle", "font-size": 11.5, fill: "currentColor", "font-family": "IBM Plex Mono, monospace" }, s, v.toFixed(1));
+      });
+      el("text", { x: cx, y: H - bo + 18, "text-anchor": "middle", "font-size": 12, fill: "currentColor", "font-family": "IBM Plex Sans, sans-serif" }, s, n);
+    });
+    el("rect", { x: W - 290, y: 4, width: 12, height: 12, fill: "var(--amber)", rx: 2 }, s);
+    el("text", { x: W - 272, y: 14, "font-size": 12, fill: "currentColor", "font-family": "IBM Plex Sans, sans-serif" }, s, "20 GB/s");
+    el("rect", { x: W - 180, y: 4, width: 12, height: 12, fill: "var(--swati)", rx: 2 }, s);
+    el("text", { x: W - 162, y: 14, "font-size": 12, fill: "currentColor", "font-family": "IBM Plex Sans, sans-serif" }, s, "106 GB/s (calibrated)");
+  })();
+
+  const mq = window.matchMedia("(prefers-color-scheme: dark)");
+  const redraw = () => { redrawA(); redrawB(); };
+  mq.addEventListener && mq.addEventListener("change", redraw);
+  new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(redraw);
+})();
+</script>
+</body>
+</html>

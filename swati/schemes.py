@@ -180,7 +180,6 @@ def twoshot(plat, chips, mid_barrier=False, name="twoshot"):
     ph = [[] for _ in range(n)]
     done = [0.0] * n
     mark = {}
-    ready_chunk = [math.inf] * n          # when chip j's reduced chunk is in memory
 
     def stage(i):
         mark[i] = sim.now
@@ -204,7 +203,6 @@ def twoshot(plat, chips, mid_barrier=False, name="twoshot"):
 
     def chunk_written(i):
         ph[i].append(("memory", mark[i], sim.now)); mark[i] = sim.now
-        ready_chunk[i] = sim.now
         if mid_barrier:
             mid.enter(i)
         else:                            # peers learn readiness from a flag
@@ -295,9 +293,13 @@ def sifar(plat, chips, name="sifar"):
 
 
 def sifar_switch(plat, chips, name="sifar+switch"):
-    """SiFAR with an idealized in-switch reduction (NVLS-style redundant pull):
-    each chip asks the switch to reduce the full payload from all chips and
-    receives K bytes. The switch is a node with N ports' worth of bandwidth."""
+    """SiFAR with in-switch reduction, modelled as a one-shot NVLS-style
+    redundant pull: each chip asks the switch to reduce the FULL payload from
+    all chips, so every chip sends N x K bytes in total. The switch compute is
+    free, but the chip-switch ports run at the fixed switch_gbps on every
+    platform. Used only as an 8 KB reference point (the out-of-sample check of
+    the calibration against SiFAR's in-switch numbers); it is not a baseline in
+    any speedup and is not meaningful at large payloads or on LOW_BW."""
     n, K = len(chips), _payload(chips)
     sim = Sim()
     S = n                                 # switch node index
@@ -434,7 +436,6 @@ def swati(plat, chips, name="swati", rx_ns=0.0, hdr=0):
     seq_rx = [[0] * n for _ in range(n)]     # tiles received so far from each sender
     inflight = [0] * n                        # accumulator slots with 0 < count < N
     peak_inflight = [0] * n
-    crit = {}
 
     def produce(i, k):
         S = chips[i][k].nbytes
@@ -458,7 +459,6 @@ def swati(plat, chips, name="swati", rx_ns=0.0, hdr=0):
         if count[j][k] == n:
             inflight[j] -= 1
             tile_done[j][k] = t_done
-            crit[(j, k)] = t_sent
 
     for i in range(n):
         for k in range(T):
@@ -557,8 +557,9 @@ def swati_twohop(plat, chips, name="swati-2hop", rx_ns=0.0, hdr=0):
 # --------------------------------------------------------------------------
 def swati_dim(plat, chips, name="swati-dim", rx_ns=0.0, hdr=0):
     """Torus-native Swati. For each tile, chip i exchanges its running sum with
-    its neighbour in one torus dimension at a time (partner i XOR 2^r, which is
-    a direct neighbour), adding on arrival. After log2(N) neighbour hops every
+    a partner along one torus dimension at a time (partner i XOR 2^r, a direct
+    neighbour on the 2x2x2 tori evaluated here; on larger tori such as 4x2x2
+    it can be two hops away), adding on arrival. After log2(N) steps every
     chip holds the full sum. Sends at each step leave in tile order, so the
     receiver infers the tile from arrival order: still no flags, barriers or
     memory. Traffic per chip is log2(N) x payload."""
@@ -793,8 +794,14 @@ def ideal(plat, chips, name="ideal"):
         hop = plat.link_lat_ns + S / plat.link_gbps
     red = S / plat.alu_gbps
     t = max(max(chips[j][k].ready_ns for j in range(n)) + hop + red for k in range(T))
+    # Bandwidth floor: any All-Reduce moves at least 2(N-1)/N of the payload
+    # through each chip's port; the part that cannot overlap the GEMM is exposed.
+    bw_chip = plat.link_gbps
+    floor = max(0.0, 2 * (n - 1) / n * K / bw_chip - (max(ge) - min(c[0].ready_ns for c in chips))) if n > 1 else 0.0
+    t = max(t, max(ge) + floor)
     done = [t] * n
-    b = {"sync": 0.0, "memory": 0.0, "transfer": hop, "reduction": red}
+    exposed = t - max(ge)
+    b = {"sync": 0.0, "memory": 0.0, "transfer": max(0.0, exposed - red), "reduction": min(red, exposed)}
     return Result(name, n, K, ge, done, b, [0] * n)
 
 

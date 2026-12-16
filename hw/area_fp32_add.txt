@@ -1,0 +1,39 @@
+
+7. Printing statistics.
+
+=== fp32_add ===
+
+   Number of wires:                995
+   Number of wire bits:           1179
+   Number of public wires:          10
+   Number of public wire bits:     194
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:               1017
+     AND2_X1                        30
+     AND3_X1                        13
+     AND4_X1                         4
+     AOI211_X1                      12
+     AOI21_X1                       98
+     AOI221_X1                       7
+     INV_X1                         92
+     MUX2_X1                       145
+     NAND2_X1                       99
+     NAND3_X1                       27
+     NAND4_X1                        4
+     NOR2_X1                       103
+     NOR3_X1                        85
+     NOR4_X1                        20
+     OAI211_X1                      19
+     OAI21_X1                      112
+     OAI221_X1                       4
+     OAI22_X1                        3
+     OAI33_X1                        4
+     OR2_X1                         33
+     OR3_X1                          3
+     XNOR2_X1                       74
+     XOR2_X1                        26
+
+   Chip area for module '\fp32_add': 1179.178000
+

@@ -1,0 +1,22 @@
+Swati two-hop functional check (calibrated platform). Real payloads; every hop infers
+(round, tile) only from per-link arrival order; links deliver in order.
+
+case                                        N banks   tiles wrong order overflow  done open pend
+64 rounds x32 tiles, 2us gap                2     2   12288     0     0        0   yes    1    -
+64 rounds x32 tiles, 2us gap                2     1   12288     0     0        0   yes    1    -
+64 rounds x32 tiles, 2us gap                4     2   24576     0     0        0   yes    1    -
+64 rounds x32 tiles, 2us gap                4     1   24576     0     0        0   yes    1    -
+64 rounds x32 tiles, 2us gap                8     2   49152     0     0        0   yes    1    -
+64 rounds x32 tiles, 2us gap                8     1   49152     0     0        0   yes    1    -
+64x32, no gap, 1us GEMM, link jit 1us       2     2   12288     0     0        0   yes    1    -
+64x32, no gap, 1us GEMM, link jit 1us       2     1   12288     0     0        0   yes    1    -
+64x32, no gap, 1us GEMM, link jit 1us       4     2   24576     0     0        0   yes    1    -
+64x32, no gap, 1us GEMM, link jit 1us       4     1   24576     0     0        0   yes    1    -
+64x32, no gap, 1us GEMM, link jit 1us       8     2   49152     0     0        0   yes    2    -
+64x32, no gap, 1us GEMM, link jit 1us       8     1   49152     0     0        0   yes    2    -
+256x8, no gap, link jit 10us (20 seeds)     2     2   81920     0     0        0   yes    1    -
+256x8, no gap, link jit 10us (20 seeds)     2     1   81920     0     0        0   yes    1    -
+256x8, no gap, link jit 10us (20 seeds)     4     2  163840     0     0        0   yes    2    -
+256x8, no gap, link jit 10us (20 seeds)     4     1  163840     0     0        0   yes    2    -
+256x8, no gap, link jit 10us (20 seeds)     8     2  327680     0     0        0   yes    2    -
+256x8, no gap, link jit 10us (20 seeds)     8     1  327680     0     0        0   yes    2    -

@@ -1,0 +1,17 @@
+base,corner,payload_KB,best_baseline,best_us,swati_hybrid_us,mode,speedup
+calibrated (106 GB/s),as calibrated,8,fused-tile-flag,1.531,0.439,direct,3.49
+calibrated (106 GB/s),as calibrated,32,fused-tile-flag,1.735,0.643,direct,2.7
+calibrated (106 GB/s),free polling + flags,8,fused-tile-flag,0.763,0.439,direct,1.74
+calibrated (106 GB/s),free polling + flags,32,fused-tile-flag,0.967,0.643,direct,1.5
+calibrated (106 GB/s),free polling + flags + memory,8,fused-tile-flag,0.456,0.439,direct,1.04
+calibrated (106 GB/s),free polling + flags + memory,32,fused-tile-flag,0.66,0.643,direct,1.03
+calibrated (106 GB/s),"free sync/memory, 4x faster HBM",8,fused-tile-flag,0.456,0.439,direct,1.04
+calibrated (106 GB/s),"free sync/memory, 4x faster HBM",32,fused-tile-flag,0.926,0.904,two-hop,1.02
+low bandwidth (20 GB/s),as calibrated,8,fused-tile-flag,1.892,0.728,direct,2.6
+low bandwidth (20 GB/s),as calibrated,32,fused-tile-flag,3.759,1.558,two-hop,2.41
+low bandwidth (20 GB/s),free polling + flags,8,fused-tile-flag,1.124,0.728,direct,1.54
+low bandwidth (20 GB/s),free polling + flags,32,fused-tile-flag,2.331,1.558,two-hop,1.5
+low bandwidth (20 GB/s),free polling + flags + memory,8,fused-tile-flag,0.817,0.728,direct,1.12
+low bandwidth (20 GB/s),free polling + flags + memory,32,fused-tile-flag,1.609,1.558,two-hop,1.03
+low bandwidth (20 GB/s),"free sync/memory, 4x faster HBM",8,fused-tile-flag,1.008,0.946,two-hop,1.07
+low bandwidth (20 GB/s),"free sync/memory, 4x faster HBM",32,fused-tile-flag,2.58,2.383,two-hop,1.08

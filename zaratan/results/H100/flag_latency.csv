@@ -1,0 +1,15 @@
+pair,what,one_way_ns,min_ns,max_ns
+"local (same GPU, no link)",flag only,1926.9,1922.9,2187.4
+GPU0 <-> GPU1,flag only,1955.9,1955.7,1958.6
+GPU0 <-> GPU1,256 B tile + flag,4436.4,4435.9,4438.5
+GPU0 <-> GPU2,flag only,1968.3,1967.2,2007.2
+GPU0 <-> GPU2,256 B tile + flag,4492.0,4491.2,4494.2
+GPU0 <-> GPU3,flag only,1937.7,1935.4,1963.3
+GPU0 <-> GPU3,256 B tile + flag,4432.3,4431.9,4433.2
+GPU0 <-> GPU1 under GEMM load,flag only,2126.1,2095.9,2151.2
+GPU0 <-> GPU1 size sweep,0 B + flag,2055.5,2049.0,2933.1
+GPU0 <-> GPU1 size sweep,256 B + flag,2495.1,2493.0,2496.9
+GPU0 <-> GPU1 size sweep,1024 B + flag,2492.0,2490.2,2495.0
+GPU0 <-> GPU1 size sweep,4096 B + flag,2728.7,2723.1,2734.4
+GPU0 <-> GPU1 size sweep,16384 B + flag,3238.9,3233.9,3246.4
+GPU0 <-> GPU1 size sweep,65536 B + flag,5623.9,5606.8,5654.1

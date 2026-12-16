@@ -1,0 +1,9 @@
+Reference: 4 x 128x128 BF16 MAC arrays = 121.7 mm^2 at 45 nm (PE = 1857 um^2)
+Datapath: 64 lanes x 1299 um^2 = 0.0832 mm^2;  control = 0.0078 mm^2
+
+mode                                                 SRAM KB  SRAM mm2  total mm2  % of arrays  access ns
+direct (2 banks)                                         128     1.159      1.250        1.03%      0.511
+two-hop (1 bank of owned tiles)                            8     0.429      0.520        0.43%      0.278
+dimension-wise (1 bank + 32-tile receive buffer)          96     1.342      1.433        1.18%      0.398
+hybrid on mesh (direct + two-hop)                        128     1.159      1.250        1.03%      0.511
+hybrid on torus (all three modes)                        160     1.733      1.824        1.50%      0.511

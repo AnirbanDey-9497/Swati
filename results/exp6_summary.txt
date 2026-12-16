@@ -1,0 +1,8 @@
+mesh  calibrated (106 GB/s)    llama-3.1-8b   token-latency reduction   7.1- 12.4%   (All-Reduce share of baseline token time 11.1-22.8%)
+mesh  calibrated (106 GB/s)    llama-3.1-70b  token-latency reduction   2.5-  3.9%   (All-Reduce share of baseline token time  3.6- 7.2%)
+mesh  low bandwidth (20 GB/s)  llama-3.1-8b   token-latency reduction   3.6- 12.9%   (All-Reduce share of baseline token time 17.1-48.6%)
+mesh  low bandwidth (20 GB/s)  llama-3.1-70b  token-latency reduction   2.9-  5.3%   (All-Reduce share of baseline token time  5.6-26.0%)
+torus calibrated (106 GB/s)    llama-3.1-8b   token-latency reduction   8.2- 16.2%   (All-Reduce share of baseline token time 16.1-31.6%)
+torus calibrated (106 GB/s)    llama-3.1-70b  token-latency reduction   2.8-  7.0%   (All-Reduce share of baseline token time  5.5-12.5%)
+torus low bandwidth (20 GB/s)  llama-3.1-8b   token-latency reduction   3.2- 19.5%   (All-Reduce share of baseline token time 25.7-63.0%)
+torus low bandwidth (20 GB/s)  llama-3.1-70b  token-latency reduction   2.3-  7.0%   (All-Reduce share of baseline token time  8.6-43.3%)

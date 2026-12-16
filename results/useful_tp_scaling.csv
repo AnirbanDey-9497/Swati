@@ -1,0 +1,21 @@
+link,model,tp,token_baseline_us,token_swati_us
+calibrated (106 GB/s),llama-3.1-8b,1,5552.2,5552.2
+calibrated (106 GB/s),llama-3.1-8b,2,2869.4,2800.5
+calibrated (106 GB/s),llama-3.1-8b,4,1482.9,1413.7
+calibrated (106 GB/s),llama-3.1-8b,8,792.0,722.1
+calibrated (106 GB/s),llama-3.1-8b,16,494.8,413.7
+calibrated (106 GB/s),llama-3.1-70b,1,50123.4,50123.4
+calibrated (106 GB/s),llama-3.1-70b,2,25295.1,25122.7
+calibrated (106 GB/s),llama-3.1-70b,4,12768.1,12594.9
+calibrated (106 GB/s),llama-3.1-70b,8,6510.4,6335.7
+calibrated (106 GB/s),llama-3.1-70b,16,3483.0,3305.2
+low bandwidth (20 GB/s),llama-3.1-8b,1,5552.2,5552.2
+low bandwidth (20 GB/s),llama-3.1-8b,2,2872.7,2803.1
+low bandwidth (20 GB/s),llama-3.1-8b,4,1492.8,1421.6
+low bandwidth (20 GB/s),llama-3.1-8b,8,855.3,747.6
+low bandwidth (20 GB/s),llama-3.1-8b,16,588.7,448.2
+low bandwidth (20 GB/s),llama-3.1-70b,1,50123.4,50123.4
+low bandwidth (20 GB/s),llama-3.1-70b,2,25303.3,25129.3
+low bandwidth (20 GB/s),llama-3.1-70b,4,12792.8,12614.7
+low bandwidth (20 GB/s),llama-3.1-70b,8,6653.7,6381.9
+low bandwidth (20 GB/s),llama-3.1-70b,16,3777.1,3412.7
