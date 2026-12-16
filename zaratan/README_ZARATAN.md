@@ -90,4 +90,3 @@ All files go under `results/H100/` and `results/A100/`.
 
 The comparison uses the CUDA-graph timings, which leave out the 3–10 µs CPU launch overhead (SiFAR's numbers are kernel-level too).
 
-Don't share your login or allocation. If a classmate needs cluster time, they should request their own.
