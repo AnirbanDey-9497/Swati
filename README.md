@@ -1,8 +1,6 @@
 # Swati: simulator and results (Exp 1–7, torus, ablation, usefulness, energy, hardware)
 
-**Author:** Anirban Dey (adey9497@umd.edu), University of Maryland. CMSC818J course project, Fall 2026 (Prof. Bahar Asgari).
-**Paper:** `paper/main.pdf` (source `paper/main.tex`).
-**AI use:** The code written in this repository were produced with an AI assistant (Claude, Anthropic) under the author's direction; the author ran all measurements on UMD's Zaratan cluster.
+**Paper:** `paper/main.pdf` (source `paper/main.tex`). The author ran all measurements on UMD's Zaratan cluster.
 
 Swati is a barrier-free tensor-parallel All-Reduce for LLM decode on systolic-array accelerators. Each output tile is pushed to every peer as it leaves the array. Peers identify it from the array's fixed output order and reduce it on arrival into one of two accumulator banks.
 
