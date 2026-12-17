@@ -202,7 +202,7 @@ Unless stated, results use Llama-3.1-8B's down projection at TP=8 on the calibra
 \begin{figure}[!t]
 \centering
 \includegraphics[width=\columnwidth]{figs/exp3.pdf}
-\caption{The gain holds as the payload grows with batch size. \sw\ vs.\ the best baseline (always the fused push), TP=8. Legend: model, link bandwidth in GB/s. The rise at batch 12 (106\,GB/s) is \sw\ switching to two-hop mode. Dotted line: 1\x{}.}
+\caption{The gain holds as the payload grows with batch size. \sw\ vs.\ the best baseline (always the fused push), TP=8. Legend: model, link bandwidth in GB/s. The 8B rise at batch 12 (106\,GB/s) is \sw\ switching to two-hop mode. Dotted line: 1\x{}.}
 \label{fig:exp3}
 \end{figure}
 
@@ -225,7 +225,7 @@ Unless stated, results use Llama-3.1-8B's down projection at TP=8 on the calibra
 
 
 \textbf{Ablation and break-even (Figs.~\ref{fig:ablation} and~\ref{fig:breakeven}).} Adding \sw's ingredients one at a time (Fig.~\ref{fig:ablation}), overlap with the GEMM gives \abRBAMin--\abRBAMax\x{}, removing the poll \abRCBMin--\abRCBMax\x{}, removing the memory round trip \abRDCMin--\abRDCMax\x{} and dropping the flag bytes \abREDMin--\abREDMax\x{}. Step~B is exactly the fused baseline and step~E exactly \sw, so the whole gap between them is the readiness path (polling, memory staging and flag traffic), which \sw\ removes by identifying tiles from arrival order. How cheap would a flag have to be for this not to matter? With tiles landing in SRAM, \sw\ is at least 1.25\x{} faster once observing a flag takes more than \beOneTwoFiveMin--\beOneTwoFiveMax\ns, and at least 1.5\x{} above \beOneFiveMin--\beOneFiveMax\ns. With GPU-like memory staging (\pMemLat\ns), it is at least 1.5\x{} faster for any flag cost above \beStagedMax\ns. The H100 measurement corresponds to \hPollEquiv\us. Since the fused baseline is \sw\ plus non-negative readiness costs, it can at best tie, and a hardware semaphore would sit at the left end of Fig.~\ref{fig:breakeven}.
-\takeaway{overlap, which prior work already has, explains only part of the gain. The rest is readiness, and \sw\ wins by at least 1.5\x{} wherever observing a remote flag takes over about 300\ns, far below GPUs.}
+\takeaway{overlap, which prior work already has, explains only part of the gain. The rest is readiness, and \sw\ wins by at least 1.5\x{} wherever observing a remote flag takes over \beOneFiveMax\ns, far below GPUs.}
 
 \textbf{Sensitivity and skew.} We swept each constant over a wide range (links 5--800\,GB/s, link latency 25--3200\ns, poll 0--3200\ns, memory staging 0--1200\ns), and \sw\ was faster in every configuration (minimum \eFiveMin\x{}). With free polling and flags it is still \cornerLowPollMin--\cornerCalPollMax\x{} faster from the memory round trip alone; with free memory staging as well, it falls to \cornerCalAllMin--\cornerLowAllMax\x{}. Under random start skew of up to 5\us\ (400 trials per setting), its 99th-percentile (p99) latency is \eFourRatMin--\eFourRatMax\x{} lower than the best baseline's in all \eFourSettings{} settings. On a TPU v4-like 2\x{}2\x{}2 torus (six 50\,GB/s links per chip~\cite{tpuv4}, 8--128\,KB), \sw\ is \tpuGpuMin--\tpuGpuMax\x{} faster with GPU-calibrated costs, and \tpuSemMin--\tpuSemMax\x{} with an \emph{assumed} cheap semaphore (100\ns\ to observe, tiles landing in SRAM in 20\ns).
 \takeaway{the result holds across every constant we swept and under skew. It shrinks toward 1\x{} only if synchronization and memory staging are both nearly free, as a TPU-class semaphore might be.}
@@ -259,7 +259,7 @@ All three (shared banks + buffer) & \hwHybKB\,KB & \hwHybArea\,mm$^2$ & \hwHybPc
 When a systolic GEMM always emits its tiles in the same order and the links keep that order, the receiver already knows which tile it is getting and needs no per-tile readiness signal. \sw\ uses this to add each tile on arrival, for at most \hwHybPct\% of the arrays' area. In simulation it is \eThreeCalMin--\eThreeCalMax\x{} faster than the fastest prior design with GPU-calibrated costs, and at least 1.5\x{} faster whenever observing a remote flag takes more than a few hundred nanoseconds. Measuring that cost on TPU-class hardware, where an assumed 100\ns\ semaphore still gives \tpuSemMin--\tpuSemMax\x{}, is our next step.
 
 \section*{Acknowledgments and AI-Use Disclosure}
-CMSC818J, University of Maryland (Prof.\ Bahar Asgari). Large parts of the simulator, scripts and text, including a final edit for readability, were produced with an AI assistant (Claude, Anthropic) under the author's direction; the author ran all measurements on Zaratan. Code and data: \url{https://github.com/AnirbanDey-9497/Swati}.
+I thank Prof.\ Bahar Asgari for her guidance. The code for this project was produced with an AI assistant (Claude, Anthropic) under my direction, and I ran all measurements on Zaratan. I also used the AI assistant to draft and edit my experiments, format the paper and help with \LaTeX. Code and data: \url{https://github.com/AnirbanDey-9497/Swati}.
 
 \bibliographystyle{IEEEtran}
 \bibliography{refs}
